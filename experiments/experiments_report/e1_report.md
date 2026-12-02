@@ -74,7 +74,7 @@ Context 수용량은 각 리뷰가 설정된 Context 크기 안에 통째로 들
 
 ### 3.4 토큰화 효율 비교 그래프
 
-![E1 토큰화 효율 실험 결과](experiments_report/e1_tokenizer.png)
+![E1 토큰화 효율 실험 결과](./e1_tokenizer.png)
 
 동일한 학습 텍스트 길이에서 `vocab_size` 300과 1,000을 비교한다.
 
@@ -85,7 +85,7 @@ Context 수용량은 각 리뷰가 설정된 Context 크기 안에 통째로 들
 
 ### 3.5 Context Coverage 비교
 
-![Context 크기별 리뷰 수용률](experiments_report/e1_context_coverage.png)
+![Context 크기별 리뷰 수용률](./e1_context_coverage.png)
 
 Context 32와 64를 기준으로 각 리뷰가 토큰 수 제한 안에 통째로 들어가는 비율을 비교한다.
 
@@ -93,7 +93,7 @@ Context 32와 64를 기준으로 각 리뷰가 토큰 수 제한 안에 통째�
 
 ### 3.6 최적화 성능 비교 그래프
 
-![BPE 인코딩 최적화 성능 비교](experiments_report/e1_optimization_comparison.png)
+![BPE 인코딩 최적화 성능 비교](./e1_optimization_comparison.png)
 
 네 가지 조건에서 검증 리뷰 2,000개를 인코딩하는 데 걸린 시간을 비교한다.
 
