@@ -48,13 +48,18 @@ def merge_pair(ids: list[int], pair: tuple[int, int], new_id: int) -> list[int]:
     - 왼쪽부터 훑으면서 매칭되면 두 칸을 건너뜁니다. 겹쳐서 치환하면 안 됩니다.
     - 입력 리스트를 제자리에서 수정하지 말고 새 리스트를 반환하세요.
     """
+    # 병합대상 토큰 쌍을 담을 리스트를 초기화합니다.
     merged_ids = []
+    # 탐색을 시작할 인덱스 위치 
     i = 0
     while i < len(ids):
+        # 탐색할 토큰이 남아있고, 현재 토큰과 다음 토큰이 병합 대상 pair와 일치하는지 확인합니다.
         if i < len(ids) - 1 and (ids[i], ids[i + 1]) == pair:
+            # 병합 대상 토큰 쌍이 발견되면, 새 토큰 ID를 추가합니다.
             merged_ids.append(new_id)
             i += 2  # Skip the next token since we merged this pair
         else:
+            # 병합 대상이 아니면 현재 토큰 Id를 그대로 추가합니다.
             merged_ids.append(ids[i])
             i += 1
     return merged_ids
