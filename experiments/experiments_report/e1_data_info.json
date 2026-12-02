@@ -1,0 +1,145 @@
+{
+  "dataset": "Naver Sentiment Movie Corpus (NSMC)",
+  "original_sources": {
+    "train": "https://raw.githubusercontent.com/e9t/nsmc/master/ratings_train.txt",
+    "test": "https://raw.githubusercontent.com/e9t/nsmc/master/ratings_test.txt"
+  },
+  "preprocessing": {
+    "encoding": "UTF-8",
+    "text_cleaning": "연속 공백을 하나의 공백으로 변경하고 양끝 공백 제거",
+    "random_seed": 42,
+    "sentiment_validation_ratio": 0.08,
+    "lm_validation_ratio": 0.08,
+    "lm_char_limit": 1500000
+  },
+  "data_split": {
+    "step_1": "NSMC ratings_train.txt를 seed 42로 셔플한다.",
+    "step_2": "셔플한 데이터의 8%를 감성 분류 validation으로 분리한다.",
+    "step_3": "나머지 데이터를 감성 분류 train 데이터로 사용한다.",
+    "step_4": "감성 분류 train 데이터에서 앞부분 최대 1,500,000자를 선택한다.",
+    "step_5": "선택한 리뷰 중 8%를 언어 모델 validation으로 분리한다.",
+    "step_6": "nsmc_lm_train.txt와 nsmc_lm_val.txt를 생성한다."
+  },
+  "e1_data": {
+    "train_file": "/Users/velocitygoal/Desktop/jungle/minigpt/krafton-jungle-gpt-lab-v2/data/nsmc_lm_train.txt",
+    "validation_file": "/Users/velocitygoal/Desktop/jungle/minigpt/krafton-jungle-gpt-lab-v2/data/nsmc_lm_val.txt",
+    "train_text_chars": 1378687,
+    "validation_reviews_used": 2000,
+    "validation_text_chars": 71664,
+    "train_text_selection": "nsmc_lm_train.txt의 앞부분에서 5,000자 또는 100,000자를 선택",
+    "validation_selection": "nsmc_lm_val.txt의 앞 2000개 리뷰",
+    "conditions": [
+      {
+        "name": "스모크",
+        "train_text_chars": 5000,
+        "vocab_size": 300
+      },
+      {
+        "name": "짧은 텍스트·큰 어휘 크기",
+        "train_text_chars": 5000,
+        "vocab_size": 1000
+      },
+      {
+        "name": "긴 텍스트·작은 어휘 크기",
+        "train_text_chars": 100000,
+        "vocab_size": 300
+      },
+      {
+        "name": "라이트",
+        "train_text_chars": 100000,
+        "vocab_size": 1000
+      }
+    ]
+  },
+  "important_notes": [
+    "E1의 validation은 원본 ratings_test.txt가 아니라 nsmc_lm_val.txt이다.",
+    "E1의 네 조건은 동일한 검증 리뷰를 사용한다.",
+    "어휘 크기 효과를 비교할 때는 학습 텍스트 길이가 같은 조건끼리 비교해야 한다.",
+    "Smoke와 Light 비교는 학습 텍스트 길이와 어휘 크기가 모두 달라지므로 어휘 크기만의 효과를 나타내지 않는다."
+  ],
+  "review_token_comparisons": {
+    "same_5000_chars": {
+      "left_condition": "스모크",
+      "right_condition": "짧은 텍스트·큰 어휘 크기",
+      "left_train_chars": 5000,
+      "right_train_chars": 5000,
+      "left_vocab_size": 300,
+      "right_vocab_size": 1000,
+      "review_count": 2000,
+      "right_shorter": 1987,
+      "equal_length": 13,
+      "right_longer": 0,
+      "right_shorter_percent": 99.35,
+      "equal_length_percent": 0.65,
+      "right_longer_percent": 0.0,
+      "left_avg_tokens": 63.353,
+      "right_avg_tokens": 33.4025,
+      "avg_token_reduction": 29.9505,
+      "avg_token_reduction_percent": 47.28,
+      "median_token_reduction": 22.0,
+      "total_left_tokens": 126706,
+      "total_right_tokens": 66805,
+      "interpretation": "right 조건의 토큰 수가 left 조건보다 적으면 right_shorter로 집계한다."
+    },
+    "same_100000_chars": {
+      "left_condition": "긴 텍스트·작은 어휘 크기",
+      "right_condition": "라이트",
+      "left_train_chars": 100000,
+      "right_train_chars": 100000,
+      "left_vocab_size": 300,
+      "right_vocab_size": 1000,
+      "review_count": 2000,
+      "right_shorter": 1988,
+      "equal_length": 12,
+      "right_longer": 0,
+      "right_shorter_percent": 99.4,
+      "equal_length_percent": 0.6,
+      "right_longer_percent": 0.0,
+      "left_avg_tokens": 63.3,
+      "right_avg_tokens": 30.194,
+      "avg_token_reduction": 33.106,
+      "avg_token_reduction_percent": 52.3,
+      "median_token_reduction": 24.5,
+      "total_left_tokens": 126600,
+      "total_right_tokens": 60388,
+      "interpretation": "right 조건의 토큰 수가 left 조건보다 적으면 right_shorter로 집계한다."
+    },
+    "smoke_vs_light": {
+      "left_condition": "스모크",
+      "right_condition": "라이트",
+      "left_train_chars": 5000,
+      "right_train_chars": 100000,
+      "left_vocab_size": 300,
+      "right_vocab_size": 1000,
+      "review_count": 2000,
+      "right_shorter": 1988,
+      "equal_length": 12,
+      "right_longer": 0,
+      "right_shorter_percent": 99.4,
+      "equal_length_percent": 0.6,
+      "right_longer_percent": 0.0,
+      "left_avg_tokens": 63.353,
+      "right_avg_tokens": 30.194,
+      "avg_token_reduction": 33.159,
+      "avg_token_reduction_percent": 52.34,
+      "median_token_reduction": 24.0,
+      "total_left_tokens": 126706,
+      "total_right_tokens": 60388,
+      "interpretation": "right 조건의 토큰 수가 left 조건보다 적으면 right_shorter로 집계한다."
+    }
+  },
+  "context_coverage_definition": {
+    "context_32": "리뷰의 토큰 수가 32개 이하이면 수용된 것으로 계산한다.",
+    "context_64": "리뷰의 토큰 수가 64개 이하이면 수용된 것으로 계산한다.",
+    "formula": "수용률(%) = Context 크기 이하인 리뷰 수 / 전체 검증 리뷰 수 × 100",
+    "limitation": "개별 리뷰가 Context 안에 통째로 들어가는 비율이다. 여러 리뷰를 이어 붙이는 방식이나 긴 리뷰를 분할하는 방식은 측정하지 않는다. 실제 모델의 학습 성능이나 문맥 이해 능력을 직접 나타내는 지표도 아니다."
+  },
+  "optimization_benchmark": {
+    "description": "최적화 그래프의 학습 시간은 현재 E1 실행에서 측정한 값이 아니라 과거 라이트 조건 벤치마크 값이다.",
+    "train_seconds": {
+      "기존 구현": 24.0766,
+      "증분 Pair 업데이트": 3.0282,
+      "Heap 적용(최종 통합)": 1.1209
+    }
+  }
+}

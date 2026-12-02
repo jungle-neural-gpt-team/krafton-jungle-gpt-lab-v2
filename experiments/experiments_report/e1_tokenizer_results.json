@@ -6,17 +6,28 @@
     "review_count": 2000,
     "vocab_found": 300,
     "merges": 40,
-    "train_seconds": 0.0261,
-    "encode_seconds": 0.646,
-    "encode_optimized_seconds": 0.1273,
-    "encode_speedup": 5.074,
-    "decode_seconds": 0.0125,
+    "train_seconds": 0.0245,
+    "encode_seconds": 0.1319,
+    "encode_optimized_seconds": 0.1754,
+    "encode_speedup": 0.752,
+    "decode_seconds": 0.0129,
     "encode_matches": true,
     "decode_matches": true,
+    "total_tokens": 126706,
     "avg_tokens_per_review": 63.353,
     "tokens_per_char": 1.768056,
     "fits_in_context_32": 631,
-    "fits_in_context_64": 1318
+    "fits_in_context_64": 1318,
+    "context_coverage": {
+      "32": {
+        "count": 631,
+        "rate_percent": 31.55
+      },
+      "64": {
+        "count": 1318,
+        "rate_percent": 65.9
+      }
+    }
   },
   {
     "name": "짧은 텍스트·큰 어휘 크기",
@@ -25,17 +36,28 @@
     "review_count": 2000,
     "vocab_found": 1000,
     "merges": 740,
-    "train_seconds": 0.0543,
-    "encode_seconds": 6.5643,
-    "encode_optimized_seconds": 0.2875,
-    "encode_speedup": 22.8344,
-    "decode_seconds": 0.0075,
+    "train_seconds": 0.0584,
+    "encode_seconds": 0.2886,
+    "encode_optimized_seconds": 0.2909,
+    "encode_speedup": 0.9922,
+    "decode_seconds": 0.0077,
     "encode_matches": true,
     "decode_matches": true,
+    "total_tokens": 66805,
     "avg_tokens_per_review": 33.4025,
     "tokens_per_char": 0.932197,
     "fits_in_context_32": 1279,
-    "fits_in_context_64": 1766
+    "fits_in_context_64": 1766,
+    "context_coverage": {
+      "32": {
+        "count": 1279,
+        "rate_percent": 63.95
+      },
+      "64": {
+        "count": 1766,
+        "rate_percent": 88.3
+      }
+    }
   },
   {
     "name": "긴 텍스트·작은 어휘 크기",
@@ -44,17 +66,28 @@
     "review_count": 2000,
     "vocab_found": 300,
     "merges": 40,
-    "train_seconds": 0.5793,
-    "encode_seconds": 0.6226,
-    "encode_optimized_seconds": 0.1273,
-    "encode_speedup": 4.8899,
-    "decode_seconds": 0.0123,
+    "train_seconds": 0.5596,
+    "encode_seconds": 0.126,
+    "encode_optimized_seconds": 0.126,
+    "encode_speedup": 0.9999,
+    "decode_seconds": 0.0124,
     "encode_matches": true,
     "decode_matches": true,
+    "total_tokens": 126600,
     "avg_tokens_per_review": 63.3,
     "tokens_per_char": 1.766577,
     "fits_in_context_32": 636,
-    "fits_in_context_64": 1323
+    "fits_in_context_64": 1323,
+    "context_coverage": {
+      "32": {
+        "count": 636,
+        "rate_percent": 31.8
+      },
+      "64": {
+        "count": 1323,
+        "rate_percent": 66.15
+      }
+    }
   },
   {
     "name": "라이트",
@@ -63,16 +96,27 @@
     "review_count": 2000,
     "vocab_found": 1000,
     "merges": 740,
-    "train_seconds": 1.1209,
-    "encode_seconds": 6.8013,
-    "encode_optimized_seconds": 0.2985,
-    "encode_speedup": 22.7865,
-    "decode_seconds": 0.0071,
+    "train_seconds": 1.1569,
+    "encode_seconds": 0.3034,
+    "encode_optimized_seconds": 0.2997,
+    "encode_speedup": 1.0124,
+    "decode_seconds": 0.0069,
     "encode_matches": true,
     "decode_matches": true,
+    "total_tokens": 60388,
     "avg_tokens_per_review": 30.194,
     "tokens_per_char": 0.842655,
     "fits_in_context_32": 1387,
-    "fits_in_context_64": 1794
+    "fits_in_context_64": 1794,
+    "context_coverage": {
+      "32": {
+        "count": 1387,
+        "rate_percent": 69.35
+      },
+      "64": {
+        "count": 1794,
+        "rate_percent": 89.7
+      }
+    }
   }
 ]

@@ -3,39 +3,54 @@
 """
 E1 실험 — vocab_size가 토큰화 효율에 미치는 영향.
 
-목표
-----
-같은 NSMC 검증 리뷰를 vocab_size 300과 1,000으로 토큰화하여
-어휘 크기에 따라 토큰화 효율이 어떻게 달라지는지 측정한다.
+실험 목적
+---------
+동일한 NSMC 검증 리뷰 2,000개를 대상으로
+어휘 크기와 학습 텍스트 길이가 토큰화 효율에 미치는 영향을 측정한다.
+
+실험 조건
+---------
+1. 스모크: 학습 텍스트 5,000자 / vocab_size 300
+2. 짧은 텍스트·큰 어휘: 학습 텍스트 5,000자 / vocab_size 1,000
+3. 긴 텍스트·작은 어휘: 학습 텍스트 100,000자 / vocab_size 300
+4. 라이트: 학습 텍스트 100,000자 / vocab_size 1,000
+
+비교 설계
+---------
+- 5,000자 조건: 어휘 크기 300 vs 1,000
+- 100,000자 조건: 어휘 크기 300 vs 1,000
+- Smoke vs Light: 학습 텍스트와 어휘 크기가 모두 다른 종합 비교
 
 측정 항목
 ---------
-1. 실제 어휘 수
-2. 병합 수
-3. 리뷰당 평균 토큰 수
-4. 문자당 토큰 수
-5. 학습 시간
-6. 인코딩 시간
-7. 디코딩 시간
-8. 디코딩 후 원문 복원 여부
-9. 입력창(context 32/64)에 통째로 들어가는 리뷰 수
+1. 실제 어휘 수와 병합 수
+2. 리뷰당 평균 토큰 수
+3. 문자당 토큰 수
+4. 학습·인코딩·디코딩 시간
+5. 기존 인코딩과 최적화 인코딩 결과 일치 여부
+6. 디코딩 후 원문 복원 여부
+7. Context 32/64 수용 리뷰 수와 수용률
+8. 동일 리뷰별 토큰 수 비교
 
-실행 방법
----------
+실행
+----
 프로젝트 루트에서:
     python -m experiments.e1_tokenizer
 
 결과 파일
 ---------
-    experiments/experiments_report/e1_tokenizer_results.json
-    experiments/experiments_report/e1_tokenizer.png
+experiments/experiments_report/e1_tokenizer_results.json
+experiments/experiments_report/e1_data_info.json
+experiments/experiments_report/e1_tokenizer.png
+experiments/experiments_report/e1_optimization_comparison.png
+experiments/experiments_report/e1_context_coverage.png
 
 주의
 ----
-- src.bpe.BPETokenizer를 그대로 재사용한다.
-- src/bpe.py의 TODO를 먼저 구현하고 실행해야 한다.
-- vocab_size보다 학습 텍스트 길이가 작으면 병합이 덜 일어나
-  결과가 왜곡될 수 있다.
+- src.bpe.BPETokenizer를 재사용한다.
+- src/bpe.py의 TODO를 먼저 구현해야 한다.
+- Context 수용률은 개별 리뷰가 Context 안에 통째로 들어가는 비율이다.
+- Context 수용률은 실제 모델 학습 성능이나 문맥 이해 능력을 의미하지 않는다.
 """
 
 import json
@@ -48,6 +63,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib import font_manager
 from matplotlib.patches import Patch
+
+from src.bpe import BPETokenizer
 
 
 # --------------------------------------------------
@@ -86,26 +103,18 @@ set_korean_font()
 
 
 # --------------------------------------------------
-# 경로 및 모듈 설정
+# 경로 및 실험 설정
 # --------------------------------------------------
 
 _HERE = Path(__file__).resolve().parent
 _ROOT = _HERE.parent
 _DATA = _ROOT / "data"
-_SRC = _ROOT / "src"
-
-from src.bpe import BPETokenizer  # noqa: E402
-
-
-# --------------------------------------------------
-# 실험 설정
-# --------------------------------------------------
+_REPORT_DIR = _HERE / "experiments_report"
 
 N_REVIEWS = 2000
 
 CONTEXTS = (32, 64)
 
-# (조건명, 학습 텍스트 길이, vocab_size)
 CONDITIONS = [
     ("스모크", 5_000, 300),
     ("짧은 텍스트·큰 어휘 크기", 5_000, 1000),
@@ -113,18 +122,148 @@ CONDITIONS = [
     ("라이트", 100_000, 1000),
 ]
 
+# 기존 구현 최적화 과정에서 측정한 라이트 조건 학습 시간
+# 현재 E1 실행에서 다시 측정한 값이 아니라 과거 벤치마크 값이다.
+HISTORICAL_TRAIN_TIMES = {
+    "기존 구현": 24.0766,
+    "증분 Pair 업데이트": 3.0282,
+    "Heap 적용(최종 통합)": 1.1209,
+}
+
 
 # --------------------------------------------------
-# 데이터 로드
+# 데이터 로드 및 구성 정보
 # --------------------------------------------------
 
 def load_corpora(train_path: Path, val_path: Path):
     """학습 텍스트와 검증 리뷰를 읽는다."""
 
-    text = train_path.read_text(encoding="utf-8")
-    reviews = val_path.read_text(encoding="utf-8").splitlines()
+    corpus = train_path.read_text(encoding="utf-8")
 
-    return text, reviews[:N_REVIEWS]
+    reviews = val_path.read_text(
+        encoding="utf-8"
+    ).splitlines()
+
+    reviews = reviews[:N_REVIEWS]
+
+    return corpus, reviews
+
+
+def make_data_info(
+    train_path: Path,
+    val_path: Path,
+    corpus: str,
+    reviews: list[str],
+) -> dict:
+    """E1에서 사용한 데이터 출처와 분할 과정을 기록한다."""
+
+    return {
+        "dataset": "Naver Sentiment Movie Corpus (NSMC)",
+
+        "original_sources": {
+            "train": (
+                "https://raw.githubusercontent.com/"
+                "e9t/nsmc/master/ratings_train.txt"
+            ),
+            "test": (
+                "https://raw.githubusercontent.com/"
+                "e9t/nsmc/master/ratings_test.txt"
+            ),
+        },
+
+        "preprocessing": {
+            "encoding": "UTF-8",
+            "text_cleaning": (
+                "연속 공백을 하나의 공백으로 변경하고 "
+                "양끝 공백 제거"
+            ),
+            "random_seed": 42,
+            "sentiment_validation_ratio": 0.08,
+            "lm_validation_ratio": 0.08,
+            "lm_char_limit": 1_500_000,
+        },
+
+        "data_split": {
+            "step_1": (
+                "NSMC ratings_train.txt를 seed 42로 셔플한다."
+            ),
+            "step_2": (
+                "셔플한 데이터의 8%를 감성 분류 validation으로 분리한다."
+            ),
+            "step_3": (
+                "나머지 데이터를 감성 분류 train 데이터로 사용한다."
+            ),
+            "step_4": (
+                "감성 분류 train 데이터에서 앞부분 최대 "
+                "1,500,000자를 선택한다."
+            ),
+            "step_5": (
+                "선택한 리뷰 중 8%를 언어 모델 validation으로 분리한다."
+            ),
+            "step_6": (
+                "nsmc_lm_train.txt와 nsmc_lm_val.txt를 생성한다."
+            ),
+        },
+
+        "e1_data": {
+            "train_file": str(train_path),
+            "validation_file": str(val_path),
+
+            "train_text_chars": len(corpus),
+
+            "validation_reviews_used": len(reviews),
+            "validation_text_chars": sum(
+                len(review) for review in reviews
+            ),
+
+            "train_text_selection": (
+                "nsmc_lm_train.txt의 앞부분에서 "
+                "5,000자 또는 100,000자를 선택"
+            ),
+
+            "validation_selection": (
+                f"nsmc_lm_val.txt의 앞 {N_REVIEWS}개 리뷰"
+            ),
+
+            "conditions": [
+                {
+                    "name": name,
+                    "train_text_chars": text_chars,
+                    "vocab_size": vocab_size,
+                }
+                for name, text_chars, vocab_size in CONDITIONS
+            ],
+        },
+
+        "important_notes": [
+            (
+                "E1의 validation은 원본 ratings_test.txt가 아니라 "
+                "nsmc_lm_val.txt이다."
+            ),
+            (
+                "E1의 네 조건은 동일한 검증 리뷰를 사용한다."
+            ),
+            (
+                "어휘 크기 효과를 비교할 때는 학습 텍스트 길이가 "
+                "같은 조건끼리 비교해야 한다."
+            ),
+            (
+                "Smoke와 Light 비교는 학습 텍스트 길이와 어휘 크기가 "
+                "모두 달라지므로 어휘 크기만의 효과를 나타내지 않는다."
+            ),
+        ],
+    }
+
+
+def save_json(data: dict | list, path: Path) -> None:
+    """JSON 파일을 저장한다."""
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    path.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
 
 
 # --------------------------------------------------
@@ -146,17 +285,21 @@ def train_tokenizer(vocab_size: int, corpus: str):
 # --------------------------------------------------
 # 실험 측정
 # --------------------------------------------------
+
 def measure(
     condition_name: str,
     vocab_size: int,
     corpus: str,
     reviews: list[str],
-):
+) -> dict:
     """한 실험 조건의 측정 항목을 수집한다."""
 
-    tokenizer, train_seconds = train_tokenizer(vocab_size, corpus)
+    tokenizer, train_seconds = train_tokenizer(
+        vocab_size,
+        corpus,
+    )
 
-    # 1. 기존 인코딩 시간
+    # 기존 인코딩 시간
     encode_start = time.perf_counter()
 
     encoded_reviews = [
@@ -166,7 +309,7 @@ def measure(
 
     encode_seconds = time.perf_counter() - encode_start
 
-    # 2. 최적화 인코딩 시간
+    # 최적화 인코딩 시간
     optimized_start = time.perf_counter()
 
     optimized_encoded_reviews = [
@@ -178,18 +321,18 @@ def measure(
         time.perf_counter() - optimized_start
     )
 
-    # 3. 두 인코딩 결과 비교
+    # 두 인코딩 결과 비교
     encode_matches = (
         encoded_reviews == optimized_encoded_reviews
     )
 
-    # 리뷰별 토큰 수: 기존 인코딩 결과 기준
+    # 리뷰별 토큰 수
     token_counts = [
         len(ids)
         for ids in encoded_reviews
     ]
 
-    # 4. 디코딩 시간
+    # 디코딩 시간
     decode_start = time.perf_counter()
 
     decoded_reviews = [
@@ -199,14 +342,14 @@ def measure(
 
     decode_seconds = time.perf_counter() - decode_start
 
-    # 5. 원문 복원 여부
+    # 원문 복원 여부
     decode_matches = decoded_reviews == reviews
 
-    # 6. 실제 어휘 수와 병합 수
+    # 실제 어휘 수와 병합 수
     vocab_found = len(tokenizer.id_to_token)
     merges = len(tokenizer.merges)
 
-    # 7. 리뷰당 평균 토큰 수
+    # 리뷰당 평균 토큰 수
     total_tokens = sum(token_counts)
 
     avg_tokens_per_review = (
@@ -214,7 +357,7 @@ def measure(
         if reviews else 0
     )
 
-    # 8. 문자당 토큰 수
+    # 문자당 토큰 수
     total_chars = sum(len(review) for review in reviews)
 
     tokens_per_char = (
@@ -222,11 +365,26 @@ def measure(
         if total_chars else 0
     )
 
-    # 9. 입력창 길이별 수용 리뷰 수
-    fits_32 = sum(n <= 32 for n in token_counts)
-    fits_64 = sum(n <= 64 for n in token_counts)
+    # Context 길이별 수용 리뷰 수와 수용률
+    context_results = {}
 
-    # 10. 인코딩 속도 개선 배율
+    for context in CONTEXTS:
+        fits = sum(
+            token_count <= context
+            for token_count in token_counts
+        )
+
+        rate = (
+            fits / len(reviews) * 100
+            if reviews else 0
+        )
+
+        context_results[context] = {
+            "count": fits,
+            "rate_percent": round(rate, 2),
+        }
+
+    # 인코딩 속도 개선 배율
     encode_speedup = (
         encode_seconds / encode_optimized_seconds
         if encode_optimized_seconds > 0
@@ -253,464 +411,472 @@ def measure(
         "encode_matches": encode_matches,
         "decode_matches": decode_matches,
 
+        "total_tokens": total_tokens,
+
         "avg_tokens_per_review": round(
             avg_tokens_per_review, 4
         ),
+
         "tokens_per_char": round(
             tokens_per_char, 6
         ),
 
-        "fits_in_context_32": fits_32,
-        "fits_in_context_64": fits_64,
+        "fits_in_context_32": context_results[32]["count"],
+        "fits_in_context_64": context_results[64]["count"],
+
+        "context_coverage": {
+            "32": context_results[32],
+            "64": context_results[64],
+        },
+
+        # 동일 리뷰별 비교를 위한 내부 데이터
+        "_token_counts": token_counts,
     }
 
 
 # --------------------------------------------------
-# JSON 저장
+# 동일 리뷰별 토큰 수 비교
 # --------------------------------------------------
 
-def save_results(results: list[dict], path: Path) -> None:
-    """실험 결과를 JSON으로 저장한다."""
+def compare_two_conditions(
+    results: list[dict],
+    left_index: int,
+    right_index: int,
+) -> dict:
+    """
+    동일한 검증 리뷰에 대한 두 조건의 토큰 수를 비교한다.
 
-    path.parent.mkdir(parents=True, exist_ok=True)
+    right 조건의 토큰 수가 더 적으면 right_shorter로 계산한다.
+    """
 
-    path.write_text(
-        json.dumps(
-            results,
-            ensure_ascii=False,
-            indent=2,
+    left = results[left_index]
+    right = results[right_index]
+
+    left_counts = left["_token_counts"]
+    right_counts = right["_token_counts"]
+
+    if len(left_counts) != len(right_counts):
+        raise ValueError(
+            "두 조건의 검증 리뷰 개수가 서로 다릅니다."
+        )
+
+    if not left_counts:
+        raise ValueError("비교할 리뷰가 없습니다.")
+
+    if len(left_counts) != left["review_count"]:
+        raise ValueError("왼쪽 조건의 리뷰 수가 일치하지 않습니다.")
+
+    if len(right_counts) != right["review_count"]:
+        raise ValueError("오른쪽 조건의 리뷰 수가 일치하지 않습니다.")
+
+    differences = [
+        left_count - right_count
+        for left_count, right_count in zip(
+            left_counts,
+            right_counts,
+        )
+    ]
+
+    right_shorter = sum(
+        difference > 0
+        for difference in differences
+    )
+
+    equal_length = sum(
+        difference == 0
+        for difference in differences
+    )
+
+    right_longer = sum(
+        difference < 0
+        for difference in differences
+    )
+
+    total = len(differences)
+
+    avg_left = sum(left_counts) / total
+    avg_right = sum(right_counts) / total
+
+    avg_reduction = avg_left - avg_right
+
+    reduction_percent = (
+        avg_reduction / avg_left * 100
+        if avg_left > 0 else 0
+    )
+
+    sorted_differences = sorted(differences)
+
+    middle = total // 2
+
+    if total % 2 == 0:
+        median_difference = (
+            sorted_differences[middle - 1]
+            + sorted_differences[middle]
+        ) / 2
+    else:
+        median_difference = sorted_differences[middle]
+
+    return {
+        "left_condition": left["name"],
+        "right_condition": right["name"],
+
+        "left_train_chars": left["text_chars"],
+        "right_train_chars": right["text_chars"],
+
+        "left_vocab_size": left["vocab_size"],
+        "right_vocab_size": right["vocab_size"],
+
+        "review_count": total,
+
+        "right_shorter": right_shorter,
+        "equal_length": equal_length,
+        "right_longer": right_longer,
+
+        "right_shorter_percent": round(
+            right_shorter / total * 100, 2
         ),
-        encoding="utf-8",
-    )
 
+        "equal_length_percent": round(
+            equal_length / total * 100, 2
+        ),
 
-# --------------------------------------------------
-# 그래프 생성
-# --------------------------------------------------
+        "right_longer_percent": round(
+            right_longer / total * 100, 2
+        ),
 
-def make_plot(results: list[dict], path: Path) -> None:
-    """실험 결과를 6개 그래프로 시각화한다."""
+        "left_avg_tokens": round(avg_left, 4),
+        "right_avg_tokens": round(avg_right, 4),
 
-    colors = {
-        300: "#3977A8",
-        1000: "#E39A45",
+        "avg_token_reduction": round(
+            avg_reduction, 4
+        ),
+
+        "avg_token_reduction_percent": round(
+            reduction_percent, 2
+        ),
+
+        "median_token_reduction": round(
+            median_difference, 4
+        ),
+
+        "total_left_tokens": sum(left_counts),
+        "total_right_tokens": sum(right_counts),
+
+        "interpretation": (
+            "right 조건의 토큰 수가 left 조건보다 적으면 "
+            "right_shorter로 집계한다."
+        ),
     }
 
-    # 실험 조건 이름
-    labels = [
-        "스모크\n짧은 텍스트",
-        "짧은 텍스트\n큰 어휘 크기",
-        "긴 텍스트\n작은 어휘 크기",
-        "라이트\n긴 텍스트",
-    ]
 
-    bar_colors = [
-        colors[result["vocab_size"]]
-        for result in results
-    ]
+def compare_review_tokens(results: list[dict]) -> dict:
+    """
+    학습 텍스트 길이를 통제한 어휘 크기 비교와
+    Smoke-Light 종합 비교를 수행한다.
+    """
 
-    fig, axes = plt.subplots(
-        2,
-        3,
-        figsize=(20, 12),
-        layout="constrained",
-    )
-
-    # 전체 그래프 제목
-    fig.suptitle(
-        "E1. BPE 토큰화 효율 실험",
-        fontsize=22,
-        fontweight="bold",
-    )
-
-    # 공통 막대 그래프 함수
-    def draw_bars(
-        ax,
-        values,
-        title,
-        ylabel,
-        fmt="%.2f",
-    ):
-        bars = ax.bar(
-            labels,
-            values,
-            color=bar_colors,
-            width=0.62,
-            edgecolor="white",
-            linewidth=1.2,
-        )
-
-        ax.set_title(
-            title,
-            fontsize=14,
-            fontweight="bold",
-            pad=14,
-        )
-
-        ax.set_ylabel(
-            ylabel,
-            fontsize=12,
-            fontweight="bold",
-            labelpad=10,
-        )
-
-        ax.tick_params(axis="x", labelsize=10)
-        ax.tick_params(axis="y", labelsize=10)
-
-        for tick in ax.get_xticklabels():
-            tick.set_fontweight("bold")
-
-        for tick in ax.get_yticklabels():
-            tick.set_fontweight("bold")
-
-        ax.grid(
-            axis="y",
-            linestyle="--",
-            alpha=0.25,
-        )
-
-        ax.set_axisbelow(True)
-
-        ax.bar_label(
-            bars,
-            fmt=fmt,
-            padding=5,
-            fontsize=11,
-            fontweight="bold",
-        )
-
-        ax.margins(y=0.18)
-
-        ax.spines["top"].set_visible(False)
-        ax.spines["right"].set_visible(False)
-
-    # 1. 리뷰당 평균 토큰 수
-    draw_bars(
-        axes[0, 0],
-        [
-            r["avg_tokens_per_review"]
-            for r in results
-        ],
-        "리뷰당 평균 토큰 수",
-        "평균 토큰 수",
-        "%.2f",
-    )
-
-    # 2. 문자당 토큰 수
-    draw_bars(
-        axes[0, 1],
-        [
-            r["tokens_per_char"]
-            for r in results
-        ],
-        "문자당 토큰 수",
-        "문자당 토큰 수",
-        "%.4f",
-    )
-
-    # 3. 실제 어휘 수
-    draw_bars(
-        axes[0, 2],
-        [
-            r["vocab_found"]
-            for r in results
-        ],
-        "실제 어휘 수",
-        "어휘 개수",
-        "%.0f",
-    )
-
-    # 4. 병합 수
-    draw_bars(
-        axes[1, 0],
-        [
-            r["merges"]
-            for r in results
-        ],
-        "BPE 병합 횟수",
-        "병합 횟수",
-        "%.0f",
-    )
-
-    # 5. 학습 / 기존 인코딩 / 최적화 인코딩 / 디코딩 시간
-    ax = axes[1, 1]
-
-    x = list(range(len(results)))
-    width = 0.19
-
-    train_times = [
-        r["train_seconds"]
-        for r in results
-    ]
-
-    encode_times = [
-        r["encode_seconds"]
-        for r in results
-    ]
-
-    optimized_encode_times = [
-        r["encode_optimized_seconds"]
-        for r in results
-    ]
-
-    decode_times = [
-        r["decode_seconds"]
-        for r in results
-    ]
-
-    train_bars = ax.bar(
-        [i - width * 1.5 for i in x],
-        train_times,
-        width,
-        label="학습",
-        color="#3977A8",
-    )
-
-    encode_bars = ax.bar(
-        [i - width * 0.5 for i in x],
-        encode_times,
-        width,
-        label="기존 인코딩",
-        color="#E39A45",
-    )
-
-    optimized_bars = ax.bar(
-        [i + width * 0.5 for i in x],
-        optimized_encode_times,
-        width,
-        label="최적화 인코딩",
-        color="#8B78B8",
-    )
-
-    decode_bars = ax.bar(
-        [i + width * 1.5 for i in x],
-        decode_times,
-        width,
-        label="디코딩",
-        color="#63A68A",
-    )
-
-    ax.set_title(
-        "학습·인코딩·디코딩 시간",
-        fontsize=14,
-        fontweight="bold",
-        pad=14,
-    )
-
-    ax.set_ylabel(
-        "시간(초)",
-        fontsize=12,
-        fontweight="bold",
-        labelpad=10,
-    )
-
-    ax.set_xticks(x)
-    ax.set_xticklabels(labels, fontsize=10)
-
-    for tick in ax.get_xticklabels():
-        tick.set_fontweight("bold")
-
-    for tick in ax.get_yticklabels():
-        tick.set_fontweight("bold")
-
-    ax.legend(
-        fontsize=10,
-        frameon=False,
-        prop={
-            "weight": "bold",
-            "size": 10,
-        },
-    )
-
-    ax.grid(
-        axis="y",
-        linestyle="--",
-        alpha=0.25,
-    )
-
-    ax.set_axisbelow(True)
-
-    for bars in (
-        train_bars,
-        encode_bars,
-        optimized_bars,
-        decode_bars,
-    ):
-        ax.bar_label(
-            bars,
-            fmt="%.3f",
-            padding=4,
-            fontsize=9,
-            fontweight="bold",
-        )
-
-    ax.margins(y=0.25)
-
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-    # 6. 입력 길이별 수용 리뷰 수
-    ax = axes[1, 2]
-
-    fits_32 = [
-        r["fits_in_context_32"]
-        for r in results
-    ]
-
-    fits_64 = [
-        r["fits_in_context_64"]
-        for r in results
-    ]
-
-    bars_32 = ax.bar(
-        [i - width / 2 for i in x],
-        fits_32,
-        width,
-        label="입력 길이 32",
-        color="#3977A8",
-    )
-
-    bars_64 = ax.bar(
-        [i + width / 2 for i in x],
-        fits_64,
-        width,
-        label="입력 길이 64",
-        color="#E39A45",
-    )
-
-    ax.set_title(
-        "입력 길이별 수용 리뷰 수",
-        fontsize=14,
-        fontweight="bold",
-        pad=14,
-    )
-
-    ax.set_ylabel(
-        "리뷰 개수",
-        fontsize=12,
-        fontweight="bold",
-        labelpad=10,
-    )
-
-    ax.set_xticks(x)
-    ax.set_xticklabels(labels, fontsize=10)
-
-    for tick in ax.get_xticklabels():
-        tick.set_fontweight("bold")
-
-    for tick in ax.get_yticklabels():
-        tick.set_fontweight("bold")
-
-    ax.legend(
-        fontsize=11,
-        frameon=False,
-        prop={
-            "weight": "bold",
-            "size": 11,
-        },
-    )
-
-    ax.grid(
-        axis="y",
-        linestyle="--",
-        alpha=0.25,
-    )
-
-    ax.set_axisbelow(True)
-
-    ax.bar_label(
-        bars_32,
-        fmt="%.0f",
-        padding=4,
-        fontsize=10,
-        fontweight="bold",
-    )
-
-    ax.bar_label(
-        bars_64,
-        fmt="%.0f",
-        padding=4,
-        fontsize=10,
-        fontweight="bold",
-    )
-
-    ax.margins(y=0.18)
-
-    ax.set_ylim(
-        bottom=0,
-        top=max(
-            max(fits_64 + fits_32) * 1.2
-            if fits_64 or fits_32 else 1,
+    comparisons = {
+        # 동일한 5,000자 학습 텍스트
+        "same_5000_chars": compare_two_conditions(
+            results,
+            0,
             1,
         ),
+
+        # 동일한 100,000자 학습 텍스트
+        "same_100000_chars": compare_two_conditions(
+            results,
+            2,
+            3,
+        ),
+
+        # 학습 텍스트와 어휘 크기가 모두 다른 종합 비교
+        "smoke_vs_light": compare_two_conditions(
+            results,
+            0,
+            3,
+        ),
+    }
+
+    print("\n[동일 리뷰별 토큰 수 비교]")
+
+    comparison_labels = {
+        "same_5000_chars": "5,000자 조건: 어휘 300 vs 1,000",
+        "same_100000_chars": "100,000자 조건: 어휘 300 vs 1,000",
+        "smoke_vs_light": "Smoke vs Light 종합 비교",
+    }
+
+    for key, comparison in comparisons.items():
+        print(f"\n{comparison_labels[key]}")
+
+        print(
+            f"오른쪽 조건의 토큰 수가 더 적음: "
+            f"{comparison['right_shorter']:,}개 "
+            f"({comparison['right_shorter_percent']:.2f}%)"
+        )
+
+        print(
+            f"토큰 수 같음: "
+            f"{comparison['equal_length']:,}개 "
+            f"({comparison['equal_length_percent']:.2f}%)"
+        )
+
+        print(
+            f"오른쪽 조건의 토큰 수가 더 많음: "
+            f"{comparison['right_longer']:,}개 "
+            f"({comparison['right_longer_percent']:.2f}%)"
+        )
+
+        print(
+            f"평균 토큰 수 변화: "
+            f"{comparison['left_avg_tokens']:.4f} → "
+            f"{comparison['right_avg_tokens']:.4f}"
+        )
+
+        print(
+            f"평균 토큰 감소율: "
+            f"{comparison['avg_token_reduction_percent']:.2f}%"
+        )
+
+    return comparisons
+
+
+
+# --------------------------------------------------
+# 그래프 공통 설정
+# --------------------------------------------------
+
+COLORS = {
+    300: "#3977A8",
+    1000: "#E39A45",
+    "original": "#3977A8",
+    "optimized": "#E39A45",
+    32: "#3977A8",
+    64: "#E39A45",
+}
+
+plt.rcParams.update({
+    "font.size": 12,
+    "axes.titlesize": 17,
+    "axes.titleweight": "bold",
+    "axes.labelsize": 13,
+    "axes.labelweight": "bold",
+    "xtick.labelsize": 12,
+    "ytick.labelsize": 11,
+    "legend.fontsize": 11,
+    "figure.facecolor": "white",
+    "axes.facecolor": "white",
+})
+
+
+def style_axis(ax):
+    """그래프 공통 스타일."""
+
+    ax.grid(
+        axis="y",
+        linestyle="--",
+        linewidth=0.8,
+        alpha=0.25,
     )
+
+    ax.set_axisbelow(True)
 
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
 
-    # 어휘 크기 범례
-    vocab_legend = [
-        Patch(
-            facecolor=colors[300],
-            label="어휘 크기 = 300",
-        ),
-        Patch(
-            facecolor=colors[1000],
-            label="어휘 크기 = 1,000",
-        ),
-    ]
+    ax.spines["left"].set_color("#CCCCCC")
+    ax.spines["bottom"].set_color("#CCCCCC")
 
-    # 전체 범례를 그래프 하단에 배치
-    fig.legend(
-        handles=vocab_legend,
-        loc="lower center",
-        bbox_to_anchor=(0.5, -0.035),
-        ncol=2,
-        frameon=False,
-        fontsize=12,
-        prop={
-            "weight": "bold",
-            "size": 12,
-        },
+    ax.tick_params(
+        axis="both",
+        length=0,
+        pad=8,
     )
+
+
+def save_figure(fig, path: Path):
+    """그래프 저장 및 메모리 정리."""
 
     path.parent.mkdir(parents=True, exist_ok=True)
 
     fig.savefig(
         path,
-        dpi=180,
+        dpi=220,
         bbox_inches="tight",
         facecolor="white",
     )
 
     plt.close(fig)
 
+    print(f"그래프 저장 완료: {path}")
 
-def make_optimization_plot(results: list[dict], path: Path) -> None:
-    """BPE 학습 및 인코딩 최적화 성능을 별도 그래프로 저장한다."""
 
-    # 이전 실험에서 측정한 학습 시간
-    # 라이트 조건: 학습 텍스트 100,000자, vocab_size 1,000
-    train_labels = [
-        "기존 구현",
-        "증분 Pair 업데이트",
-        "Heap 적용\n(최종 통합)",
+# --------------------------------------------------
+# 그래프 1. 토큰화 효율 비교
+# --------------------------------------------------
+
+def make_plot(results: list[dict], path: Path) -> None:
+    """
+    동일한 학습 텍스트 길이에서 vocab_size에 따른
+    리뷰당 평균 토큰 수를 비교한다.
+    """
+
+    # 동일한 5,000자 조건
+    short_300 = results[0]["avg_tokens_per_review"]
+    short_1000 = results[1]["avg_tokens_per_review"]
+
+    # 동일한 100,000자 조건
+    long_300 = results[2]["avg_tokens_per_review"]
+    long_1000 = results[3]["avg_tokens_per_review"]
+
+    labels = [
+        "학습 텍스트 5,000자",
+        "학습 텍스트 100,000자",
     ]
 
-    train_times = [
-        24.0766,  # 기존 구현
-        3.0282,   # 증분 Pair 업데이트
-        1.1209,   # 최신 통합 구현
+    values_300 = [
+        short_300,
+        long_300,
     ]
 
-    # 현재 JSON에서 가져오는 인코딩 측정값
+    values_1000 = [
+        short_1000,
+        long_1000,
+    ]
+
+    x = list(range(len(labels)))
+    width = 0.30
+
+    fig, ax = plt.subplots(figsize=(12, 7))
+
+    bars_300 = ax.bar(
+        [i - width / 2 for i in x],
+        values_300,
+        width,
+        label="vocab_size = 300",
+        color=COLORS[300],
+        edgecolor="white",
+        linewidth=1,
+    )
+
+    bars_1000 = ax.bar(
+        [i + width / 2 for i in x],
+        values_1000,
+        width,
+        label="vocab_size = 1,000",
+        color=COLORS[1000],
+        edgecolor="white",
+        linewidth=1,
+    )
+
+    ax.set_title(
+        "BPE 어휘 크기에 따른 토큰화 효율",
+        pad=22,
+        fontsize=19,
+        fontweight="bold",
+    )
+
+    ax.set_ylabel(
+        "리뷰당 평균 토큰 수",
+        labelpad=12,
+        fontweight="bold",
+    )
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(
+        labels,
+        fontweight="bold",
+    )
+
+    ax.legend(
+        loc="upper right",
+        frameon=False,
+    )
+
+    ax.bar_label(
+        bars_300,
+        fmt="%.2f",
+        padding=7,
+        fontsize=12,
+        fontweight="bold",
+    )
+
+    ax.bar_label(
+        bars_1000,
+        fmt="%.2f",
+        padding=7,
+        fontsize=12,
+        fontweight="bold",
+    )
+
+    # 각 학습 텍스트 길이에서 평균 토큰 감소율 표시
+    reductions = [
+        (short_300 - short_1000) / short_300 * 100
+        if short_300 else 0,
+
+        (long_300 - long_1000) / long_300 * 100
+        if long_300 else 0,
+    ]
+
+    for i, reduction in enumerate(reductions):
+        max_value = max(
+            values_300[i],
+            values_1000[i],
+        )
+
+        ax.text(
+            i,
+            max_value * 1.17,
+            f"토큰 감소율 {reduction:.1f}%",
+            ha="center",
+            va="bottom",
+            fontsize=12,
+            fontweight="bold",
+            color="#333333",
+        )
+
+    ax.set_ylim(
+        0,
+        max(values_300 + values_1000) * 1.38,
+    )
+
+    style_axis(ax)
+
+    fig.text(
+        0.5,
+        0.025,
+        "동일한 NSMC 검증 리뷰 2,000개 기준",
+        ha="center",
+        fontsize=11,
+        color="#555555",
+    )
+
+    fig.tight_layout(rect=[0, 0.06, 1, 1])
+
+    save_figure(fig, path)
+
+
+# --------------------------------------------------
+# 그래프 2. 인코딩 최적화 성능 비교
+# --------------------------------------------------
+
+def make_optimization_plot(
+    results: list[dict],
+    path: Path,
+) -> None:
+    """
+    현재 E1 실행에서 측정한 기존 인코딩과
+    최적화 인코딩의 실행 시간을 비교한다.
+    """
+
     labels = [
         "스모크",
-        "짧은 텍스트\n큰 어휘",
-        "긴 텍스트\n작은 어휘",
+        "5,000자\n큰 어휘",
+        "100,000자\n작은 어휘",
         "라이트",
     ]
 
-    encode_times = [
+    original_times = [
         r["encode_seconds"]
         for r in results
     ]
@@ -725,247 +891,249 @@ def make_optimization_plot(results: list[dict], path: Path) -> None:
         for r in results
     ]
 
-    # 한글 폰트는 set_korean_font()에서 설정한 값 사용
-    fig, axes = plt.subplots(
-        1,
-        2,
-        figsize=(18, 7),
-        gridspec_kw={"width_ratios": [0.9, 1.6]},
-        layout="constrained",
-    )
+    x = list(range(len(results)))
+    width = 0.32
 
-    fig.suptitle(
-        "E1. BPE 최적화 성능 비교",
-        fontsize=22,
-        fontweight="bold",
-    )
-
-    # --------------------------------------------------
-    # 1. BPE 학습 시간 비교
-    # --------------------------------------------------
-
-    ax = axes[0]
-
-    x = list(range(len(train_labels)))
-
-    bars = ax.bar(
-        x,
-        train_times,
-        color=["#9AA5B1", "#3977A8", "#63A68A"],
-        width=0.62,
-    )
-
-    ax.set_title(
-        "BPE 학습 시간 비교\n(라이트 조건)",
-        fontsize=15,
-        fontweight="bold",
-        pad=14,
-    )
-
-    ax.set_ylabel(
-        "시간(초)",
-        fontsize=12,
-        fontweight="bold",
-    )
-
-    ax.set_xticks(x)
-    ax.set_xticklabels(
-        train_labels,
-        fontsize=10,
-        fontweight="bold",
-    )
-
-    ax.tick_params(axis="y", labelsize=10)
-
-    ax.bar_label(
-        bars,
-        labels=[f"{v:.4f}s" for v in train_times],
-        padding=5,
-        fontsize=10,
-        fontweight="bold",
-    )
-
-    ax.grid(
-        axis="y",
-        linestyle="--",
-        alpha=0.3,
-    )
-
-    ax.set_axisbelow(True)
-    ax.set_ylim(0, max(train_times) * 1.2)
-
-    for tick in ax.get_yticklabels():
-        tick.set_fontweight("bold")
-
-    ax.text(
-        0.5,
-        0.91,
-        "기존 대비 약 21.2배 단축",
-        transform=ax.transAxes,
-        ha="center",
-        fontsize=11,
-        fontweight="bold",
-    )
-
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-
-    # --------------------------------------------------
-    # 2. 인코딩 시간 비교
-    # --------------------------------------------------
-
-    ax = axes[1]
-
-    x = list(range(len(labels)))
-    width = 0.34
+    fig, ax = plt.subplots(figsize=(14, 7))
 
     original_bars = ax.bar(
         [i - width / 2 for i in x],
-        encode_times,
+        original_times,
         width,
         label="기존 인코딩",
-        color="#E39A45",
+        color=COLORS["original"],
+        edgecolor="white",
+        linewidth=1,
     )
 
     optimized_bars = ax.bar(
         [i + width / 2 for i in x],
         optimized_times,
         width,
-        label="연결 리스트 최적화",
-        color="#8B78B8",
+        label="최적화 인코딩",
+        color=COLORS["optimized"],
+        edgecolor="white",
+        linewidth=1,
     )
 
     ax.set_title(
-        "인코딩 시간 비교\n(검증 리뷰 2,000개)",
-        fontsize=15,
+        "기존 인코딩과 최적화 인코딩 실행 시간",
+        pad=22,
+        fontsize=19,
         fontweight="bold",
-        pad=14,
     )
 
     ax.set_ylabel(
-        "시간(초)",
-        fontsize=12,
+        "실행 시간(초)",
+        labelpad=12,
         fontweight="bold",
     )
 
     ax.set_xticks(x)
     ax.set_xticklabels(
         labels,
-        fontsize=10,
         fontweight="bold",
     )
 
-    ax.tick_params(axis="y", labelsize=10)
-
     ax.legend(
+        loc="upper right",
         frameon=False,
-        prop={
-            "weight": "bold",
-            "size": 10,
-        },
     )
-
-    ax.grid(
-        axis="y",
-        linestyle="--",
-        alpha=0.3,
-    )
-
-    ax.set_axisbelow(True)
 
     ax.bar_label(
         original_bars,
-        fmt="%.3f",
-        padding=4,
-        fontsize=9,
+        labels=[
+            f"{value:.4f}s"
+            for value in original_times
+        ],
+        padding=5,
+        fontsize=10,
         fontweight="bold",
     )
 
     ax.bar_label(
         optimized_bars,
-        fmt="%.3f",
-        padding=4,
-        fontsize=9,
+        labels=[
+            f"{value:.4f}s"
+            for value in optimized_times
+        ],
+        padding=5,
+        fontsize=10,
         fontweight="bold",
     )
 
-    ax.set_ylim(
-        0,
-        max(encode_times) * 1.25,
-    )
-
-    for tick in ax.get_yticklabels():
-        tick.set_fontweight("bold")
-
+    # 속도 개선 배율은 실제 측정값으로 계산
     for i, ratio in enumerate(speedups):
+        max_value = max(
+            original_times[i],
+            optimized_times[i],
+        )
+
+        if ratio > 1:
+            status = f"{ratio:.2f}배 빠름"
+        elif ratio < 1:
+            status = f"{1 / ratio:.2f}배 느림" if ratio > 0 else "측정 불가"
+        else:
+            status = "동일"
+
         ax.text(
             i,
-            max(encode_times[i], optimized_times[i]) * 1.12,
-            f"{ratio:.1f}배",
+            max_value * 1.22,
+            status,
             ha="center",
             va="bottom",
             fontsize=10,
             fontweight="bold",
+            color="#333333",
         )
 
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-
-    # --------------------------------------------------
-    # 3. 정확성 검증
-    # --------------------------------------------------
-
-    all_encode_match = all(
-        r["encode_matches"]
-        for r in results
+    max_time = max(
+        original_times + optimized_times,
+        default=1,
     )
 
-    all_decode_match = all(
-        r["decode_matches"]
-        for r in results
-    )
+    ax.set_ylim(0, max_time * 1.55)
 
-    if all_encode_match and all_decode_match:
-        validation_text = (
-            "정확성 검증 통과: "
-            "4개 조건 모두 인코딩 결과 일치 및 원문 복원 성공"
-        )
-    else:
-        validation_text = (
-            f"정확성 검증 확인 필요 | "
-            f"인코딩 일치: {all_encode_match} | "
-            f"디코딩 복원: {all_decode_match}"
-        )
+    style_axis(ax)
 
     fig.text(
         0.5,
-        -0.02,
-        validation_text,
+        0.025,
+        "동일한 검증 리뷰 2,000개 인코딩 기준 · 현재 E1 실행 측정값",
         ha="center",
+        fontsize=11,
+        color="#555555",
+    )
+
+    fig.tight_layout(rect=[0, 0.06, 1, 1])
+
+    save_figure(fig, path)
+
+
+# --------------------------------------------------
+# 그래프 3. Context Coverage
+# --------------------------------------------------
+
+def make_context_coverage_plot(
+    results: list[dict],
+    path: Path,
+) -> None:
+    """
+    Context 32와 64에서 개별 리뷰가 수용되는 비율을 비교한다.
+    """
+
+    labels = [
+        "스모크",
+        "5,000자\n큰 어휘",
+        "100,000자\n작은 어휘",
+        "라이트",
+    ]
+
+    rates_32 = [
+        r["context_coverage"]["32"]["rate_percent"]
+        for r in results
+    ]
+
+    rates_64 = [
+        r["context_coverage"]["64"]["rate_percent"]
+        for r in results
+    ]
+
+    x = list(range(len(results)))
+    width = 0.32
+
+    fig, ax = plt.subplots(figsize=(14, 7))
+
+    bars_32 = ax.bar(
+        [i - width / 2 for i in x],
+        rates_32,
+        width,
+        label="Context 32",
+        color=COLORS[32],
+        edgecolor="white",
+        linewidth=1,
+    )
+
+    bars_64 = ax.bar(
+        [i + width / 2 for i in x],
+        rates_64,
+        width,
+        label="Context 64",
+        color=COLORS[64],
+        edgecolor="white",
+        linewidth=1,
+    )
+
+    ax.set_title(
+        "Context 크기별 리뷰 수용률",
+        pad=22,
+        fontsize=19,
+        fontweight="bold",
+    )
+
+    ax.set_ylabel(
+        "수용률(%)",
+        labelpad=12,
+        fontweight="bold",
+    )
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(
+        labels,
+        fontweight="bold",
+    )
+
+    ax.set_ylim(0, 110)
+
+    ax.set_yticks(range(0, 101, 20))
+
+    ax.legend(
+        loc="upper left",
+        frameon=False,
+    )
+
+    ax.bar_label(
+        bars_32,
+        labels=[
+            f"{value:.1f}%"
+            for value in rates_32
+        ],
+        padding=5,
         fontsize=11,
         fontweight="bold",
     )
 
-    path.parent.mkdir(
-        parents=True,
-        exist_ok=True,
+    ax.bar_label(
+        bars_64,
+        labels=[
+            f"{value:.1f}%"
+            for value in rates_64
+        ],
+        padding=5,
+        fontsize=11,
+        fontweight="bold",
     )
 
-    fig.savefig(
-        path,
-        dpi=200,
-        bbox_inches="tight",
-        facecolor="white",
+    style_axis(ax)
+
+    fig.text(
+        0.5,
+        0.025,
+        "동일한 NSMC 검증 리뷰 2,000개 기준 · 리뷰 전체가 Context 안에 들어가는 비율",
+        ha="center",
+        fontsize=11,
+        color="#555555",
     )
 
-    plt.close(fig)
+    fig.tight_layout(rect=[0, 0.06, 1, 1])
+
+    save_figure(fig, path)
 
 # --------------------------------------------------
 # 실행
 # --------------------------------------------------
 
 def main() -> None:
-
     train_path = _DATA / "nsmc_lm_train.txt"
     val_path = _DATA / "nsmc_lm_val.txt"
 
@@ -980,15 +1148,31 @@ def main() -> None:
         val_path,
     )
 
+    if not reviews:
+        raise ValueError("검증 리뷰가 없습니다.")
+
+    print("\n[데이터 구성]")
+    print(f"학습 데이터 파일: {train_path}")
+    print(f"검증 데이터 파일: {val_path}")
+    print(f"학습 텍스트: {len(corpus):,}자")
+    print(f"검증 리뷰: {len(reviews):,}개")
     print(
-        f"학습 텍스트: {len(corpus)}자 / "
-        f"검증 리뷰: {len(reviews)}개"
+        "검증 데이터 출처: NSMC ratings_train.txt에서 "
+        "분리된 nsmc_lm_val.txt"
+    )
+
+    data_info = make_data_info(
+        train_path,
+        val_path,
+        corpus,
+        reviews,
     )
 
     results = []
 
-    for name, text_chars, vocab_size in CONDITIONS:
+    print("\n[실험 결과]")
 
+    for name, text_chars, vocab_size in CONDITIONS:
         text = corpus[:text_chars]
 
         if len(text) < text_chars:
@@ -1007,47 +1191,133 @@ def main() -> None:
         results.append(result)
 
         print(
-        f"  {name:<20} "
-        f"어휘={result['vocab_size']:>4}  "
-        f"실제어휘={result['vocab_found']:>4}  "
-        f"병합={result['merges']:>4}  "
-        f"평균토큰={result['avg_tokens_per_review']:>7.3f}  "
-        f"문자당토큰={result['tokens_per_char']:>8.5f}  "
-        f"학습={result['train_seconds']:>7.4f}s  "
-        f"기존인코딩={result['encode_seconds']:>7.4f}s  "
-        f"최적화인코딩={result['encode_optimized_seconds']:>7.4f}s  "
-        f"속도개선={result['encode_speedup']:>5.2f}배  "
-        f"인코딩일치={result['encode_matches']}  "
-        f"디코딩={result['decode_seconds']:>7.4f}s  "
-        f"복원={result['decode_matches']}  "
-        f"32칸={result['fits_in_context_32']:>4}/{len(reviews)}  "
-        f"64칸={result['fits_in_context_64']:>4}/{len(reviews)}"
+            f"{name:<20} "
+            f"목표어휘={result['vocab_size']:>4}  "
+            f"실제어휘={result['vocab_found']:>4}  "
+            f"병합={result['merges']:>4}  "
+            f"평균토큰={result['avg_tokens_per_review']:>7.3f}  "
+            f"문자당토큰={result['tokens_per_char']:>8.5f}  "
+            f"학습={result['train_seconds']:>7.4f}s  "
+            f"기존인코딩={result['encode_seconds']:>7.4f}s  "
+            f"최적화인코딩={result['encode_optimized_seconds']:>7.4f}s  "
+            f"속도개선={result['encode_speedup']:>5.2f}배  "
+            f"인코딩일치={result['encode_matches']}  "
+            f"디코딩={result['decode_seconds']:>7.4f}s  "
+            f"복원={result['decode_matches']}  "
+            f"Context32={result['fits_in_context_32']:>4}/"
+            f"{len(reviews)}  "
+            f"Context64={result['fits_in_context_64']:>4}/"
+            f"{len(reviews)}"
+        )
+
+    # 동일 리뷰별 비교
+    comparisons = compare_review_tokens(results)
+
+    # 결과 파일 경로
+    results_path = (
+        _REPORT_DIR / "e1_tokenizer_results.json"
     )
 
-    results_path = (
-        _HERE / "experiments_report/e1_tokenizer_results.json"
+    data_info_path = (
+        _REPORT_DIR / "e1_data_info.json"
     )
 
     png_path = (
-        _HERE / "experiments_report/e1_tokenizer.png"
+        _REPORT_DIR / "e1_tokenizer.png"
     )
+
     optimization_png_path = (
-        _HERE / "experiments_report/e1_optimization_comparison.png"
+        _REPORT_DIR / "e1_optimization_comparison.png"
     )
-    save_results(results, results_path)
 
-    # 기존 토큰화 효율 그래프
-    make_plot(results, png_path)
+    context_png_path = (
+        _REPORT_DIR / "e1_context_coverage.png"
+    )
 
-    # 신규 최적화 성능 비교 그래프
+    # 내부 비교용 토큰 수는 결과 JSON에서 제외
+    public_results = []
+
+    for result in results:
+        public_results.append({
+            key: value
+            for key, value in result.items()
+            if key != "_token_counts"
+        })
+
+    # 실험 결과 저장
+    save_json(
+        public_results,
+        results_path,
+    )
+
+    # 데이터 출처 및 동일 리뷰 비교 결과 저장
+    data_info["review_token_comparisons"] = comparisons
+
+    data_info["context_coverage_definition"] = {
+        "context_32": (
+            "리뷰의 토큰 수가 32개 이하이면 수용된 것으로 계산한다."
+        ),
+        "context_64": (
+            "리뷰의 토큰 수가 64개 이하이면 수용된 것으로 계산한다."
+        ),
+        "formula": (
+            "수용률(%) = Context 크기 이하인 리뷰 수 "
+            "/ 전체 검증 리뷰 수 × 100"
+        ),
+        "limitation": (
+            "개별 리뷰가 Context 안에 통째로 들어가는 비율이다. "
+            "여러 리뷰를 이어 붙이는 방식이나 긴 리뷰를 분할하는 "
+            "방식은 측정하지 않는다. 실제 모델의 학습 성능이나 "
+            "문맥 이해 능력을 직접 나타내는 지표도 아니다."
+        ),
+    }
+
+    data_info["optimization_benchmark"] = {
+        "description": (
+            "최적화 그래프의 학습 시간은 현재 E1 실행에서 "
+            "측정한 값이 아니라 과거 라이트 조건 벤치마크 값이다."
+        ),
+        "train_seconds": HISTORICAL_TRAIN_TIMES,
+    }
+
+    save_json(
+        data_info,
+        data_info_path,
+    )
+
+    # 그래프 생성
+    make_plot(
+        results,
+        png_path,
+    )
+
     make_optimization_plot(
         results,
         optimization_png_path,
     )
 
-    print(f"\n결과 JSON 저장: {results_path}")
-    print(f"기존 그래프 저장: {png_path}")
-    print(f"최적화 그래프 저장: {optimization_png_path}")
+    make_context_coverage_plot(
+        results,
+        context_png_path,
+    )
+
+    print("\n[결과 파일]")
+    print(f"결과 JSON: {results_path}")
+    print(f"데이터 정보 JSON: {data_info_path}")
+    print(f"토큰화 그래프: {png_path}")
+    print(f"최적화 그래프: {optimization_png_path}")
+    print(f"Context Coverage 그래프: {context_png_path}")
+
+    print("\n[Context 수용률 해석]")
+    print(
+        "Context 수용률은 개별 리뷰의 토큰 수가 "
+        "Context 크기 이하인 비율입니다."
+    )
+    print(
+        "실제 모델 학습 성능이나 문맥 이해 능력을 "
+        "직접 나타내는 지표는 아닙니다."
+    )
+
 
 if __name__ == "__main__":
     main()

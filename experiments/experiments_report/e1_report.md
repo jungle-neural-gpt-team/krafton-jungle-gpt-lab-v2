@@ -8,6 +8,15 @@
 - 학습 데이터: 5,000자 / 100,000자
 - 검증 데이터: NSMC 리뷰 2,000개
 
+**데이터 구성**
+
+- 원본 데이터: NSMC `ratings_train.txt`, `ratings_test.txt`
+- 학습 데이터: `ratings_train.txt`에서 분리한 데이터
+- 검증 데이터: 학습 데이터에서 분리한 `nsmc_lm_val.txt`
+- 검증 리뷰: `nsmc_lm_val.txt`의 앞 2,000개 리뷰
+- 학습 텍스트: `nsmc_lm_train.txt`에서 앞 5,000자 또는 100,000자 사용
+- 데이터 분할 시드: 42
+
 **핵심 질문**
 
 어휘 크기를 늘리거나 학습 데이터를 확대하면 같은 문장을 더 적은 토큰으로 표현할 수 있는가? 또한 BPE 학습 및 인코딩 알고리즘을 최적화하면 처리 시간을 줄이면서 기존 토큰화 결과를 유지할 수 있는가?
@@ -67,7 +76,15 @@ Context 수용량은 각 리뷰가 설정된 Context 크기 안에 통째로 들
 
 ![E1 토큰화 효율 실험 결과](experiments_report/e1_tokenizer.png)
 
-### 3.5 최적화 성능 비교 그래프
+### 3.5 Context Coverage 비교
+
+![Context 크기별 리뷰 수용률](experiments_report/e1_context_coverage.png)
+
+Context 32와 64를 기준으로 각 리뷰가 토큰 수 제한 안에 통째로 들어가는 비율을 비교한다.
+
+이 지표는 리뷰 단위의 수용률이며, 여러 리뷰를 하나의 입력으로 결합하거나 긴 리뷰를 분할하는 실제 모델 입력 전략을 측정한 값은 아니다.
+
+### 3.6 최적화 성능 비교 그래프
 
 ![BPE 최적화 성능 비교](experiments_report/e1_optimization_comparison.png)
 
@@ -300,7 +317,7 @@ Heap은 Pair 종류가 많고 병합 횟수가 많은 조건에서 효과가 컸
 
 따라서 어휘 크기는 무조건 크게 설정하는 것이 아니라 토큰화 효율과 처리 비용 사이의 요구사항에 따라 결정해야 한다.
 
-이번 실험의 최종 선택은 Context 활용 효율을 우선하는 `vocab_size=1000`이다.
+이번 실험의 최종 선택은 Context 활용 효율을 우선하는 `vocab_size=1000`이다. 이는 초기 설정으로 1000으로 한다. 
 
 ## 8. 한계 및 후속 실험
 
@@ -329,5 +346,6 @@ Heap은 Pair 종류가 많고 병합 횟수가 많은 조건에서 효과가 컸
   - `experiments/experiments_report/e1_tokenizer_results.json`
   - `experiments/experiments_report/e1_tokenizer.png`
   - `experiments/experiments_report/e1_optimization_comparison.png`
-
+  - `experiments/experiments_report/e1_context_coverage.png`
+  - `experiments/experiments_report/e1_data_info.json`
 네 조건 모두 인코딩 결과 일치 및 디코딩 원문 복원 결과를 확인했다.
