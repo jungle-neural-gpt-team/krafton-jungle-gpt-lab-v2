@@ -1,38 +1,150 @@
 # EXPERIMENT LOG — 실험 설계
 
 ## 0. 핵심 질문
+
 지금 구현 상태(`src/bpe.py`까지)에서 지금 답할 수 있는 실험은 **E1(토크나이저의 `vocab_size`가 토큰 분할 효율·토큰화 비용에 미치는 영향)** 뿐이다. E2~E5는 대상 파일이 미구현이라 후행한다.
 
 - E1: `vocab_size` → 토크나이저 토큰화 효율 (지금 가능)
 - E2 `max_length` / E3 `stride` / E4 `embedding_dim` / E5 `batch_size` → 각각 데이터 구성, 모델 메모리·연산, 학습 특성 (후행)
+- E1 결과 활용: `vocab_size`별 토큰화 효율과 리뷰별 토큰 길이 분포를 E2의 `max_length` 후보 선정에 활용한다. E2에서 `max_length`를 결정한 후 E3의 `stride` 실험을 진행한다.
 
 ## 1. 실험 목록
+
 | 실험 | 변경 변수 | 목적 | 지금 실행 가능 |
 |---|---|---|---|
 | E1 | `vocab_size` | 토큰 분할 효율·토큰화 비용 | ✅ |
-| E2 | `max_length` | 데이터 구성 | ⏸ dataset.py |
+| E2 | `max_length` | 입력 길이와 데이터 수용률·모델 성능 | ⏸ dataset.py / model.py |
 | E3 | `stride` | 데이터 중복·샘플 수 | ⏸ dataset.py |
 | E4 | `embedding_dim` | 파라미터·메모리·연산량 | ⏸ model.py |
 | E5 | `batch_size` | 처리량·메모리·수렴 | ⏸ train.py |
 
 ## 2. 수행 범위
+
 - 지금: E1 (BPE 초기화 코드만 있으면 측정 가능)
 - 후행: E2~E5 (dataset.py / model.py / train.py 구현 후)
 
 ## 3. 실험 통제 조건
+
 - 변경 대상 파라미터 외 나머지 설정 고정
 - 동일 학습·검증 데이터, 시드 고정, 동일 하드웨어/환경
 - 1차: 독립변수 하나씩 (데이터 구성·파라미터 수·메모리·처리량)
 - 2차: 후보 설정 조합 → Validation Loss·예측 성능으로 최종 판단
 
 ## 4. 후행 실험 (E2~E5 — 설계만)
-| 실험 | 설계에 필요한 파일 |
-|---|---|
-| E2 `max_length` | `dataset.py` (`GPTDatasetV1`, `create_dataloader_v1`) + `model.py` (`pos_emb`) |
-| E3 `stride` | `dataset.py` (`GPTDatasetV1`) |
-| E4 `embedding_dim` | `model.py` (`tok_emb`, `pos_emb`, `FeedForward`, `out_head`) + `n_heads` 고정 |
-| E5 `batch_size` | `train.py` (`create_dataloader_v1`) + `configs.py` (`*_TRAIN`) |
 
-## 5. 한계와 다음 단계
-- 이 문서는 '무엇을 어떻게 측정할지'의 설계만 담고, 구체적 수치·해석은 `logs/e1_log.md`에 기록한다.
-- E2~E5는 `dataset.py`/`model.py`/`train.py` 구현 완료 시점에 이어서 진행한다.
+### E2. `max_length` 실험
+
+**목적:** 입력 시퀀스 길이에 따른 데이터 수용률, 학습 비용 및 모델 성능 비교
+
+- 변경 변수: `max_length`
+- 후보값: 32 / 64 / 128 / 256
+- 측정 항목:
+  - NSMC 리뷰별 토큰 길이 분포
+  - 각 길이에서 전체 리뷰를 수용하는 비율
+  - 생성된 학습 샘플 수
+  - 학습 시간 및 메모리 사용량
+  - Training Loss 및 Validation Loss
+  - 검증 정확도
+
+**BPE 효율 반영**
+
+- E1에서 측정한 `vocab_size`별 평균 토큰 수와 리뷰별 토큰 길이 분포를 활용한다.
+- E1에서 선택한 `vocab_size`를 고정하고 NSMC 리뷰를 BPE로 인코딩한다.
+- `max_length` 후보별 리뷰 수용률과 잘리는 토큰 수를 비교한다.
+- BPE 토큰화 효율에 따라 동일한 리뷰도 토큰 길이가 달라지므로, 실제 토큰 길이 분포를 기준으로 `max_length` 후보를 선정한다.
+
+**실험 방법**
+
+1. 동일한 BPE 토크나이저와 학습·검증 데이터를 사용한다.
+2. E1에서 선택한 `vocab_size`를 고정한다.
+3. `max_length`를 32 / 64 / 128 / 256으로 변경한다.
+4. 각 실험에서 모델의 `context_length`를 `max_length`와 일치시킨다.
+5. 나머지 모델 설정과 학습 조건을 고정한다.
+6. 각 조건의 데이터 수용률, 학습 비용, 검증 성능을 비교한다.
+
+**최적값 선정 기준**
+
+Validation Loss와 검증 정확도를 우선 비교하고, 성능 차이가 작으면 학습 시간과 메모리 사용량이 적은 설정을 선택한다.
+
+### E3. `stride` 실험
+
+**목적:** 슬라이딩 윈도 이동 간격에 따른 학습 샘플 수, 데이터 중복률 및 모델 성능 비교
+
+- 변경 변수: `stride`
+- 고정 변수: E2에서 선정한 `max_length` 및 E1에서 선택한 `vocab_size`
+- 후보값: `max_length`의 1/4, 1/2, 3/4, 1배
+- 예시 (`max_length=128`): 32 / 64 / 96 / 128
+- 측정 항목:
+  - 생성된 학습 샘플 수
+  - 인접 샘플 간 중복 토큰 수
+  - 전체 학습 데이터 대비 중복률
+  - 학습 시간 및 메모리 사용량
+  - Training Loss 및 Validation Loss
+  - 검증 정확도
+
+**실험 방법**
+
+1. E1에서 선택한 `vocab_size`와 E2에서 선정한 `max_length`를 고정한다.
+2. `stride`만 변경해 데이터셋을 생성한다.
+3. 각 조건에서 생성된 샘플 수와 중복률을 측정한다.
+4. 동일한 모델과 학습 조건으로 학습한다.
+5. 검증 성능과 학습 비용을 비교한다.
+
+**최적값 선정 기준**
+
+Validation Loss와 검증 정확도를 우선 비교한다. 성능 차이가 작으면 불필요한 데이터 중복과 학습 비용이 적은 설정을 선택한다.
+
+### E4. `embedding_dim` 실험
+
+**목적:** 임베딩 차원에 따른 모델 표현 용량과 연산 비용 비교
+
+- 변경 변수: `embedding_dim`
+- 후보값: 64 / 128 / 192
+- `n_heads` 고정
+- 측정 항목: 파라미터 수, 메모리, 학습 시간, Training Loss, Validation Loss, 검증 정확도
+
+### E5. `batch_size` 실험
+
+**목적:** 배치 크기에 따른 학습 처리량과 메모리 사용량 및 수렴 특성 비교
+
+- 변경 변수: `batch_size`
+- 후보값: 16 / 32 / 64
+- 측정 항목: 메모리 사용량, 학습 시간, 초당 처리 샘플 수, Training Loss, Validation Loss, 검증 정확도
+
+## 5. 실험별 설계 요약
+
+| 실험 | 변경 변수 | 후보값 | 주요 평가 기준 |
+|---|---|---|---|
+| E1 | `vocab_size` | 300 / 1,000 | 평균 토큰 수, 토큰화 시간 |
+| E2 | `max_length` | 32 / 64 / 128 / 256 | BPE 토큰 길이 분포, 리뷰 수용률, Validation Loss |
+| E3 | `stride` | `max_length`의 1/4, 1/2, 3/4, 1배 | 샘플 수, 중복률, Validation Loss |
+| E4 | `embedding_dim` | 64 / 128 / 192 | 파라미터 수, 메모리, Validation Loss |
+| E5 | `batch_size` | 16 / 32 / 64 | 처리량, 메모리, Validation Loss |
+
+## 6. 실험 수행 순서
+
+1. **E1 — BPE 토크나이저**
+   - 어휘 크기와 토큰화 효율 비교
+2. **E2 — `max_length`**
+   - E1의 BPE 토큰 길이 분포를 분석하고 입력 길이 후보 비교
+3. **E3 — `stride`**
+   - E2에서 선정한 `max_length`를 고정하고 이동 간격 비교
+4. **E4 — `embedding_dim`**
+   - 임베딩 차원별 모델 용량과 성능 비교
+5. **E5 — `batch_size`**
+   - 배치 크기별 처리량과 학습 안정성 비교
+6. **최종 조합 실험**
+   - 선정한 파라미터 조합으로 재학습하고 검증 성능 확인
+
+## 7. 한계와 다음 단계
+
+- 이 문서는 '무엇을 어떻게 측정할지'의 설계만 담고, 구체적 수치·해석은 `logs/e1_log.md` 및 각 실험 로그에 기록한다.
+- E2~E5는 `dataset.py` / `model.py` / `train.py` 구현 완료 시점에 이어서 진행한다.
+- E2의 리뷰 단위 수용률과 실제 학습 시퀀스 생성 결과는 구분해서 기록한다.
+- E3의 중복률은 인접 샘플 간 중복 토큰 수와 전체 중복 비율을 구분해서 기록한다.
+- E1에서 측정한 `vocab_size`별 토큰화 효율과 리뷰별 토큰 길이 분포는 E2의 `max_length` 후보 선정에 활용한다.
+- E2에서는 선택한 `vocab_size`를 고정하고 `max_length`만 변경한다.
+- E2에서 선정한 `max_length`를 고정한 후 E3에서 `stride`별 샘플 수와 중복률을 비교한다.
+- BPE 토큰화 효율과 GPT 학습 효율은 구분한다. 토큰 수가 감소하더라도 모델의 예측 성능이 반드시 향상되는 것은 아니므로 최종 설정은 Validation Loss와 검증 정확도로 확인한다.
+- 최종 최적값은 Validation Loss와 예측 성능을 우선하고 학습 시간 및 메모리 사용량을 함께 고려해 결정한다.
+- E2와 E3는 순차적으로 진행한다. `stride`는 `max_length`에 종속되므로 E2에서 적절한 입력 길이를 선정한 후 E3에서 해당 값을 고정한다.
