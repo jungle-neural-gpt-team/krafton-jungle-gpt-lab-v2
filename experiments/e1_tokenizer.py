@@ -56,7 +56,7 @@ experiments/experiments_report/e1_context_coverage.png
 import json
 import time
 from pathlib import Path
-
+import statistics
 import matplotlib
 matplotlib.use("Agg")
 
@@ -715,145 +715,80 @@ def save_figure(fig, path: Path):
 # 그래프 1. 토큰화 효율 비교
 # --------------------------------------------------
 
-def make_plot(results: list[dict], path: Path) -> None:
-    """
-    동일한 학습 텍스트 길이에서 vocab_size에 따른
-    리뷰당 평균 토큰 수를 비교한다.
-    """
+def make_plot(results, path):
+    """리뷰별 토큰 수의 평균, 중앙값, 표준편차 비교."""
 
-    # 동일한 5,000자 조건
-    short_300 = results[0]["avg_tokens_per_review"]
-    short_1000 = results[1]["avg_tokens_per_review"]
+    labels = [result["name"] for result in results]
 
-    # 동일한 100,000자 조건
-    long_300 = results[2]["avg_tokens_per_review"]
-    long_1000 = results[3]["avg_tokens_per_review"]
+    means = []
+    medians = []
+    std_devs = []
 
-    labels = [
-        "학습 텍스트 5,000자",
-        "학습 텍스트 100,000자",
-    ]
+    for result in results:
+        token_counts = result["_token_counts"]
 
-    values_300 = [
-        short_300,
-        long_300,
-    ]
+        means.append(statistics.mean(token_counts))
+        medians.append(statistics.median(token_counts))
 
-    values_1000 = [
-        short_1000,
-        long_1000,
-    ]
+        # 동일한 검증 리뷰 2,000개 전체의 표준편차
+        std_devs.append(statistics.pstdev(token_counts))
+
+    fig, (ax1, ax2) = plt.subplots(
+        1, 2,
+        figsize=(15, 6),
+        gridspec_kw={"width_ratios": [2, 1]}
+    )
 
     x = list(range(len(labels)))
-    width = 0.30
+    width = 0.35
 
-    fig, ax = plt.subplots(figsize=(12, 7))
-
-    bars_300 = ax.bar(
+    # 평균과 중앙값
+    bars_mean = ax1.bar(
         [i - width / 2 for i in x],
-        values_300,
+        means,
         width,
-        label="vocab_size = 300",
-        color=COLORS[300],
-        edgecolor="white",
-        linewidth=1,
+        label="Mean"
     )
 
-    bars_1000 = ax.bar(
+    bars_median = ax1.bar(
         [i + width / 2 for i in x],
-        values_1000,
+        medians,
         width,
-        label="vocab_size = 1,000",
-        color=COLORS[1000],
-        edgecolor="white",
-        linewidth=1,
+        label="Median"
     )
 
-    ax.set_title(
-        "BPE 어휘 크기에 따른 토큰화 효율",
-        pad=22,
-        fontsize=19,
-        fontweight="bold",
+    ax1.bar_label(bars_mean, fmt="%.1f", padding=3, fontsize=9)
+    ax1.bar_label(bars_median, fmt="%.1f", padding=3, fontsize=9)
+
+    ax1.set_title("Mean and Median Tokens per Review", fontweight="bold")
+    ax1.set_ylabel("Number of Tokens")
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(labels, rotation=15, ha="right")
+    ax1.legend()
+    ax1.grid(axis="y", alpha=0.3)
+
+    # 표준편차
+    bars_std = ax2.bar(x, std_devs, width=0.55)
+
+    ax2.bar_label(bars_std, fmt="%.1f", padding=3, fontsize=9)
+
+    ax2.set_title("Standard Deviation", fontweight="bold")
+    ax2.set_ylabel("Number of Tokens")
+    ax2.set_xticks(x)
+    ax2.set_xticklabels(labels, rotation=15, ha="right")
+    ax2.grid(axis="y", alpha=0.3)
+
+    fig.suptitle(
+        "E1. Tokenization Statistics by Experiment Condition",
+        fontsize=14,
+        fontweight="bold"
     )
 
-    ax.set_ylabel(
-        "리뷰당 평균 토큰 수",
-        labelpad=12,
-        fontweight="bold",
-    )
+    fig.tight_layout()
+    fig.savefig(path, dpi=200, bbox_inches="tight")
+    plt.close(fig)
 
-    ax.set_xticks(x)
-    ax.set_xticklabels(
-        labels,
-        fontweight="bold",
-    )
-
-    ax.legend(
-        loc="upper right",
-        frameon=False,
-    )
-
-    ax.bar_label(
-        bars_300,
-        fmt="%.2f",
-        padding=7,
-        fontsize=12,
-        fontweight="bold",
-    )
-
-    ax.bar_label(
-        bars_1000,
-        fmt="%.2f",
-        padding=7,
-        fontsize=12,
-        fontweight="bold",
-    )
-
-    # 각 학습 텍스트 길이에서 평균 토큰 감소율 표시
-    reductions = [
-        (short_300 - short_1000) / short_300 * 100
-        if short_300 else 0,
-
-        (long_300 - long_1000) / long_300 * 100
-        if long_300 else 0,
-    ]
-
-    for i, reduction in enumerate(reductions):
-        max_value = max(
-            values_300[i],
-            values_1000[i],
-        )
-
-        ax.text(
-            i,
-            max_value * 1.17,
-            f"토큰 감소율 {reduction:.1f}%",
-            ha="center",
-            va="bottom",
-            fontsize=12,
-            fontweight="bold",
-            color="#333333",
-        )
-
-    ax.set_ylim(
-        0,
-        max(values_300 + values_1000) * 1.38,
-    )
-
-    style_axis(ax)
-
-    fig.text(
-        0.5,
-        0.025,
-        "동일한 NSMC 검증 리뷰 2,000개 기준",
-        ha="center",
-        fontsize=11,
-        color="#555555",
-    )
-
-    fig.tight_layout(rect=[0, 0.06, 1, 1])
-
-    save_figure(fig, path)
+    print(f"토큰화 통계 그래프 저장: {path}")
 
 
 # --------------------------------------------------
