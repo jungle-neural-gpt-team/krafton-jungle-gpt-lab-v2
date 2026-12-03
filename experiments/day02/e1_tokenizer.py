@@ -2,16 +2,16 @@
 
 import argparse
 import json
-import os
 from pathlib import Path
 from statistics import mean
 from time import perf_counter
 
+from experiments._plotting import prepare_plotting
 from src.bpe import BPETokenizer
 from src.configs import LIGHT_CONFIG, LIGHT_DATA, SMOKE_CONFIG, SMOKE_DATA
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 PRESETS = {
     "Smoke": (SMOKE_DATA, SMOKE_CONFIG["context_length"]),
     "Light": (LIGHT_DATA, LIGHT_CONFIG["context_length"]),
@@ -37,29 +37,6 @@ def preview(reviews):
             if tokenizer.decode(ids) != review:
                 raise ValueError(f"{name} did not reconstruct {review!r}")
             print(f"  {name}: {len(ids)}토큰")
-
-
-def prepare_plotting():
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    from matplotlib import font_manager
-
-    font_path = os.environ.get("E1_KOREAN_FONT")
-    copied_font = Path("/tmp/gpt-lab-malgun.ttf")
-    if not font_path and copied_font.is_file():
-        font_path = str(copied_font)
-    if font_path:
-        font_manager.fontManager.addfont(font_path)
-        family = font_manager.FontProperties(fname=font_path).get_name()
-    else:
-        korean_families = {"Malgun Gothic", "Noto Sans CJK KR", "NanumGothic"}
-        family = next((font.name for font in font_manager.fontManager.ttflist
-                       if font.name in korean_families), None)
-    if family:
-        plt.rcParams["font.family"] = family
-    return plt, bool(family)
 
 
 def plot_results(lengths, results, path):
