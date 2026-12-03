@@ -53,6 +53,8 @@ from experiments._common import (
     question_figure, save_csv, save_figure, save_json, set_korean_font,
     style_axis,
 )
+from matplotlib.patches import Ellipse
+
 from src.dataset import GPTDatasetV1
 
 REPORT_DIR = HERE / "e2_report"
@@ -141,12 +143,21 @@ def plot_distribution(val_lengths, stats, rows, path):
         if L <= cap:
             ax.axvline(L, color=GRAY, linestyle="--", linewidth=1)
             ax.text(L + 1.5, top * 0.98, f"{L}칸", color=TEXT_2, va="top", fontsize=10)
+    labels = {}
     for key, height in (("median", 0.62), ("p95", 0.62), ("p99", 0.62)):
         x = stats[key]
         ax.axvline(x, color=ORANGE, linewidth=1.5)
         name = "중앙값" if key == "median" else key
-        ax.text(x - 1.5, top * height, f"{name} = {x}토큰", color=TEXT_2, va="top", ha="right",
-                fontsize=10, bbox=dict(facecolor="white", edgecolor="none", pad=1.5))
+        labels[key] = ax.text(x - 1.5, top * height, f"{name} = {x}토큰", color=TEXT_2, va="top",
+                              ha="right", fontsize=10,
+                              bbox=dict(facecolor="white", edgecolor="none", pad=1.5))
+
+    # max_length 선정 기준(p99)을 빨간 동그라미로 강조
+    fig.canvas.draw()
+    box = labels["p99"].get_window_extent().transformed(ax.transData.inverted())
+    ax.add_patch(Ellipse(((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2),
+                         width=(box.x1 - box.x0) * 1.35, height=(box.y1 - box.y0) * 2.4,
+                         fill=False, edgecolor="#ec4647", linewidth=2.5, zorder=5))
     ax.set_xlabel("리뷰당 토큰 수 (개, 200 이상은 200에 합산)")
     ax.set_ylabel("리뷰 수 (개)")
     style_axis(ax)
