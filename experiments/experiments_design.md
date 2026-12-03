@@ -13,15 +13,35 @@
 | 실험 | 변경 변수 | 목적 | 지금 실행 가능 |
 |---|---|---|---|
 | E1 | `vocab_size` | 토큰 분할 효율·토큰화 비용 | ✅ |
-| E2 | `max_length` | 입력 길이와 데이터 수용률·모델 성능 | ⏸ dataset.py / model.py |
-| E3 | `stride` | 데이터 중복·샘플 수 | ⏸ dataset.py |
+| E2 | `max_length` | 입력 길이와 데이터 수용률·모델 성능 | ✅ 데이터·비용 사전 실험 / ⏸ 학습 (model.py) |
+| E3 | `stride` | 데이터 중복·샘플 수 | ✅ 데이터 사전 실험 / ⏸ 학습 (model.py) |
 | E4 | `embedding_dim` | 파라미터·메모리·연산량 | ⏸ model.py |
 | E5 | `batch_size` | 처리량·메모리·수렴 | ⏸ train.py |
 
 ## 2. 수행 범위
 
-- 지금: E1 (BPE 초기화 코드만 있으면 측정 가능)
-- 후행: E2~E5 (dataset.py / model.py / train.py 구현 후)
+- 완료: E1 (bpe.py)
+- 완료 (사전 실험): E2·E3 데이터 쪽 측정 (bpe.py + dataset.py) → `e2_report/`, `e3_report/`
+- 후행: E2·E3 학습 성능, E4·E5 (model.py / train.py 구현 후)
+
+### 2.1 측정 가능 / 불가능 구분 (현재 구현: bpe.py, dataset.py)
+
+| 실험 | ✅ 지금 측정 | ⏸ 모델·학습 구현 후 |
+|---|---|---|
+| E2 `max_length` | 리뷰 토큰 길이 분포, 수용률, 잘린 토큰 비율, padding 비율, 사전 학습 샘플 수·step 수 | Train/Val Loss, 분류 정확도, 모델 쪽 비용(파라미터·attention·학습 시간·메모리) |
+| E3 `stride` | 샘플 수, 인접 중복(실측), 중복 비율, 토큰당 등장 횟수, epoch 처리 토큰 수, Dataset 메모리 | Train/Val Loss, train-val 격차(과적합), 같은 처리 토큰 수 기준 성능 |
+| E4 `embedding_dim` | — (모델 변수라 지금은 측정하지 않음) | 파라미터 수, Loss, 학습 시간·메모리, 정확도 |
+| E5 `batch_size` | — (학습 변수라 지금은 측정하지 않음) | 처리량, 메모리, Loss 곡선 안정성 |
+
+### 2.2 사전 실험 결과 요약 (데이터 기준)
+
+| 변수 | 초기값 | 근거 | 학습 후 비교 후보 |
+|---|---|---|---|
+| `vocab_size` | 1,000 | E1 (E2·E3에서는 고정, 비교하지 않음) | — |
+| `max_length` | 128 | 분류 검증 리뷰 수용률 99.4% (p99 = 124토큰), 256은 이득 0.6%p에 padding만 88%로 증가 | 64 |
+| `stride` | 128 (= max_length) | 작은 stride는 새 데이터가 아니라 같은 토큰 반복 (32 → 4회) | 64 → 32 |
+
+학습 결과는 각 보고서의 `<!-- E2_TRAINING_RESULTS -->`, `<!-- E3_TRAINING_RESULTS -->` 구간에 추가한다.
 
 ## 3. 실험 통제 조건
 

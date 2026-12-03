@@ -1,0 +1,131 @@
+{
+  "experiment": "E2 max_length (사전 실험: 데이터·비용)",
+  "fixed": {
+    "tokenizer": "experiments/e1_report/tokenizer.json",
+    "vocab_size": 1000,
+    "stride": "= max_length",
+    "batch_size": 8,
+    "code_used": [
+      "src/bpe.py",
+      "src/dataset.py"
+    ],
+    "light_chars": 100000
+  },
+  "selection_rule": "검증 리뷰 수용률 >= 0.99 인 가장 작은 후보",
+  "chosen_max_length": 128,
+  "length_stats": {
+    "cls_val": {
+      "count": 11999,
+      "mean": 29.84,
+      "median": 22,
+      "p90": 63,
+      "p95": 91,
+      "p99": 124,
+      "p99_9": 145,
+      "max": 187
+    },
+    "cls_train": {
+      "count": 137996,
+      "mean": 29.53,
+      "median": 22,
+      "p90": 62,
+      "p95": 89,
+      "p99": 121,
+      "p99_9": 140,
+      "max": 414
+    }
+  },
+  "lm_total_tokens": {
+    "light": 82106,
+    "full": 1139259
+  },
+  "rows": [
+    {
+      "max_length": 32,
+      "val_coverage": 0.70039,
+      "val_reviews_fit": 8404,
+      "val_truncated_reviews": 3595,
+      "val_truncated_token_ratio": 0.28187,
+      "val_avg_tokens_cut_when_truncated": 28.07,
+      "val_padding_ratio": 0.33037,
+      "train_coverage": 0.70301,
+      "train_truncated_token_ratio": 0.27353,
+      "light_samples": 2565,
+      "light_steps_per_epoch": 320,
+      "light_tail_tokens_dropped": 26,
+      "full_samples": 35601,
+      "full_steps_per_epoch": 4450,
+      "full_tail_tokens_dropped": 27,
+      "full_dataset_build_seconds": 0.3756,
+      "full_dataset_tensor_MB": 17.383
+    },
+    {
+      "max_length": 64,
+      "val_coverage": 0.90316,
+      "val_reviews_fit": 10837,
+      "val_truncated_reviews": 1162,
+      "val_truncated_token_ratio": 0.10105,
+      "val_avg_tokens_cut_when_truncated": 31.14,
+      "val_padding_ratio": 0.58088,
+      "train_coverage": 0.90561,
+      "train_truncated_token_ratio": 0.09489,
+      "light_samples": 1282,
+      "light_steps_per_epoch": 160,
+      "light_tail_tokens_dropped": 58,
+      "full_samples": 17800,
+      "full_steps_per_epoch": 2225,
+      "full_tail_tokens_dropped": 59,
+      "full_dataset_build_seconds": 0.3794,
+      "full_dataset_tensor_MB": 17.383
+    },
+    {
+      "max_length": 128,
+      "val_coverage": 0.99442,
+      "val_reviews_fit": 11932,
+      "val_truncated_reviews": 67,
+      "val_truncated_token_ratio": 0.00212,
+      "val_avg_tokens_cut_when_truncated": 11.33,
+      "val_padding_ratio": 0.76738,
+      "train_coverage": 0.99561,
+      "train_truncated_token_ratio": 0.00142,
+      "light_samples": 641,
+      "light_steps_per_epoch": 80,
+      "light_tail_tokens_dropped": 58,
+      "full_samples": 8900,
+      "full_steps_per_epoch": 1112,
+      "full_tail_tokens_dropped": 59,
+      "full_dataset_build_seconds": 0.285,
+      "full_dataset_tensor_MB": 17.383
+    },
+    {
+      "max_length": 256,
+      "val_coverage": 1.0,
+      "val_reviews_fit": 11999,
+      "val_truncated_reviews": 0,
+      "val_truncated_token_ratio": 0.0,
+      "val_avg_tokens_cut_when_truncated": 0.0,
+      "val_padding_ratio": 0.88344,
+      "train_coverage": 0.99999,
+      "train_truncated_token_ratio": 4e-05,
+      "light_samples": 320,
+      "light_steps_per_epoch": 40,
+      "light_tail_tokens_dropped": 186,
+      "full_samples": 4450,
+      "full_steps_per_epoch": 556,
+      "full_tail_tokens_dropped": 59,
+      "full_dataset_build_seconds": 0.2666,
+      "full_dataset_tensor_MB": 17.383
+    }
+  ],
+  "not_measured_yet": [
+    "Training Loss / Validation Loss (GPTModel·calc_loss_batch 구현 후)",
+    "모델 쪽 비용: 파라미터 수, attention 연산 시간·메모리, 학습 시간 (model.py 구현 후)",
+    "검증 정확도 (Day 8 감성 분류 미세 튜닝 후)"
+  ],
+  "environment": {
+    "python": "3.12.16",
+    "torch": "2.15.0",
+    "platform": "macOS-26.2-arm64-arm-64bit",
+    "processor": "arm"
+  }
+}

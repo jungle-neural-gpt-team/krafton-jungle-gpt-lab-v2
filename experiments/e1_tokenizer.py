@@ -1,4 +1,3 @@
-
 # -*- coding: utf-8 -*-
 """
 E1 실험 — vocab_size가 토큰화 효율에 미치는 영향.
@@ -109,7 +108,7 @@ set_korean_font()
 _HERE = Path(__file__).resolve().parent
 _ROOT = _HERE.parent
 _DATA = _ROOT / "data"
-_REPORT_DIR = _HERE / "experiments_report"
+_REPORT_DIR = _HERE / "e1_report"
 
 N_REVIEWS = 2000
 
@@ -129,7 +128,6 @@ HISTORICAL_TRAIN_TIMES = {
     "증분 Pair 업데이트": 3.0282,
     "Heap 적용(최종 통합)": 1.1209,
 }
-
 
 # --------------------------------------------------
 # 데이터 로드 및 구성 정보
@@ -281,6 +279,19 @@ def train_tokenizer(vocab_size: int, corpus: str):
 
     return tokenizer, train_seconds
 
+def save_tokenizer(tokenizer: BPETokenizer) -> None:
+    """E2·E3에서 사용할 토크나이저 저장."""
+
+    tokenizer_path = _ROOT / "experiments" /"e1_report" / "tokenizer.json"
+
+    tokenizer_path.parent.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+
+    tokenizer.save(tokenizer_path)
+
+    print(f"토크나이저 저장 완료: {tokenizer_path}")
 
 # --------------------------------------------------
 # 실험 측정
@@ -291,13 +302,17 @@ def measure(
     vocab_size: int,
     corpus: str,
     reviews: list[str],
+    save: bool = False,
 ) -> dict:
     """한 실험 조건의 측정 항목을 수집한다."""
 
     tokenizer, train_seconds = train_tokenizer(
-        vocab_size,
-        corpus,
+    vocab_size,
+    corpus,
     )
+
+    if save:
+        save_tokenizer(tokenizer)
 
     # 기존 인코딩 시간
     encode_start = time.perf_counter()
@@ -716,80 +731,140 @@ def save_figure(fig, path: Path):
 # --------------------------------------------------
 
 def make_plot(results, path):
-    """리뷰별 토큰 수의 평균, 중앙값, 표준편차 비교."""
+    """실험 조건별 평균, 중앙값, 표준편차 비교."""
 
-    labels = [result["name"] for result in results]
+    labels = [
+        "5천 자\n어휘 300",
+        "5천 자\n어휘 1,000",
+        "10만 자\n어휘 300",
+        "10만 자\n어휘 1,000",
+    ]
 
-    means = []
-    medians = []
-    std_devs = []
+    means = [
+        statistics.mean(r["_token_counts"])
+        for r in results
+    ]
 
-    for result in results:
-        token_counts = result["_token_counts"]
+    medians = [
+        statistics.median(r["_token_counts"])
+        for r in results
+    ]
 
-        means.append(statistics.mean(token_counts))
-        medians.append(statistics.median(token_counts))
+    std_devs = [
+        statistics.pstdev(r["_token_counts"])
+        for r in results
+    ]
 
-        # 동일한 검증 리뷰 2,000개 전체의 표준편차
-        std_devs.append(statistics.pstdev(token_counts))
+    x = list(range(len(results)))
+    width = 0.32
 
-    fig, (ax1, ax2) = plt.subplots(
-        1, 2,
-        figsize=(15, 6),
-        gridspec_kw={"width_ratios": [2, 1]}
-    )
+    fig, ax = plt.subplots(figsize=(13, 7))
 
-    x = list(range(len(labels)))
-    width = 0.35
-
-    # 평균과 중앙값
-    bars_mean = ax1.bar(
+    # 평균 토큰 수: 표준편차를 오차 막대로 표시
+    mean_bars = ax.bar(
         [i - width / 2 for i in x],
         means,
         width,
-        label="Mean"
+        label="평균 토큰 수",
+        color="#3977A8",
+        yerr=std_devs,
+        capsize=6,
+        error_kw={
+            "elinewidth": 1.5,
+            "capthick": 1.5,
+            "ecolor": "#444444",
+        },
     )
 
-    bars_median = ax1.bar(
+    # 중앙값
+    median_bars = ax.bar(
         [i + width / 2 for i in x],
         medians,
         width,
-        label="Median"
+        label="중앙값",
+        color="#E39A45",
     )
 
-    ax1.bar_label(bars_mean, fmt="%.1f", padding=3, fontsize=9)
-    ax1.bar_label(bars_median, fmt="%.1f", padding=3, fontsize=9)
-
-    ax1.set_title("Mean and Median Tokens per Review", fontweight="bold")
-    ax1.set_ylabel("Number of Tokens")
-    ax1.set_xticks(x)
-    ax1.set_xticklabels(labels, rotation=15, ha="right")
-    ax1.legend()
-    ax1.grid(axis="y", alpha=0.3)
-
-    # 표준편차
-    bars_std = ax2.bar(x, std_devs, width=0.55)
-
-    ax2.bar_label(bars_std, fmt="%.1f", padding=3, fontsize=9)
-
-    ax2.set_title("Standard Deviation", fontweight="bold")
-    ax2.set_ylabel("Number of Tokens")
-    ax2.set_xticks(x)
-    ax2.set_xticklabels(labels, rotation=15, ha="right")
-    ax2.grid(axis="y", alpha=0.3)
-
-    fig.suptitle(
-        "E1. Tokenization Statistics by Experiment Condition",
-        fontsize=14,
-        fontweight="bold"
+    # 평균과 중앙값 수치 표시
+    ax.bar_label(
+        mean_bars,
+        fmt="%.1f",
+        padding=4,
+        fontsize=10,
+        fontweight="bold",
     )
 
-    fig.tight_layout()
-    fig.savefig(path, dpi=200, bbox_inches="tight")
-    plt.close(fig)
+    ax.bar_label(
+        median_bars,
+        fmt="%.1f",
+        padding=4,
+        fontsize=10,
+        fontweight="bold",
+    )
 
-    print(f"토큰화 통계 그래프 저장: {path}")
+    # 표준편차 수치 표시
+    max_value = max(
+        (mean + std for mean, std in zip(means, std_devs)),
+        default=1,
+    )
 
+    for i, (mean, std) in enumerate(zip(means, std_devs)):
+        ax.text(
+            i - width / 2,
+            mean + std + max_value * 0.025,
+            f"표준편차 {std:.1f}",
+            ha="center",
+            va="bottom",
+            fontsize=9,
+            color="#444444",
+        )
+
+    ax.set_title(
+        "문맥 길이에 따른 리뷰 수용률",
+        pad=22,
+        fontsize=19,
+        fontweight="bold",
+    )
+
+    ax.set_ylabel(
+        "리뷰당 토큰 수",
+        labelpad=12,
+        fontweight="bold",
+    )
+
+    ax.set_xlabel(
+        "학습 데이터 길이 및 어휘 크기",
+        labelpad=12,
+        fontweight="bold",
+    )
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(
+        labels,
+        fontweight="bold",
+    )
+
+    ax.legend(
+        loc="upper right",
+        frameon=False,
+    )
+
+    ax.set_ylim(0, max_value * 1.25)
+
+    style_axis(ax)
+
+    fig.text(
+        0.5,
+        0.025,
+        "동일한 NSMC 검증 리뷰 2,000개 기준 · 오차 막대는 표준편차",
+        ha="center",
+        fontsize=10,
+        color="#555555",
+    )
+
+    fig.tight_layout(rect=[0, 0.06, 1, 1])
+
+    save_figure(fig, path)
 
 # --------------------------------------------------
 # 그래프 2. 인코딩 최적화 성능 비교
@@ -1121,6 +1196,7 @@ def main() -> None:
             vocab_size,
             text,
             reviews,
+            save=(name == "라이트"),
         )
 
         results.append(result)
@@ -1167,6 +1243,9 @@ def main() -> None:
 
     context_png_path = (
         _REPORT_DIR / "e1_context_coverage.png"
+    )
+    tokenizer_path = (
+        _ROOT / "experiments" / "e2_report" / "tokenizer.json"
     )
 
     # 내부 비교용 토큰 수는 결과 JSON에서 제외
@@ -1252,7 +1331,6 @@ def main() -> None:
         "실제 모델 학습 성능이나 문맥 이해 능력을 "
         "직접 나타내는 지표는 아닙니다."
     )
-
 
 if __name__ == "__main__":
     main()
