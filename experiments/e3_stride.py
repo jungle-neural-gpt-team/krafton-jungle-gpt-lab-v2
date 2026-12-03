@@ -171,8 +171,8 @@ def plot_cross(rows, path):
     fig, ax = question_figure(
         figsize=(11, 6.2),
         title="길이와 겹침을 같이 바꾸면 학습 step은 어떻게 달라질까?",
-        subtitle=(f"데이터: Light 학습 텍스트 (앞 {LIGHT_CHARS:,}자)   |   칸 안: 1 epoch step 수 (batch {BATCH_SIZE}) "
-                  "/ 샘플 수   |   테두리: 2단계 학습 조합 ①~④"),
+        subtitle=(f"데이터: Light 학습 텍스트 (앞 {LIGHT_CHARS:,}자)   |   step: 1 epoch 동안 가중치를 업데이트하는 횟수 (batch {BATCH_SIZE})\n"
+                  "주황 테두리 ①~④: 모델 구현 후 실제로 학습해 볼 4개 조합"),
     )
     ax.imshow(grid, cmap="Blues", norm=LogNorm(vmin=grid.min() * 0.6, vmax=grid.max() * 1.6),
               aspect="auto")

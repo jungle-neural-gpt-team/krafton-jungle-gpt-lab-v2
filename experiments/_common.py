@@ -205,7 +205,8 @@ def question_figure(ncols=1, figsize=(9, 4.5), title="", subtitle="", **kwargs):
     fig.text(0.012, 1 - 0.12 / h, title, ha="left", va="top", fontsize=17, fontweight="bold", color=TEXT)
     if subtitle:
         fig.text(0.012, 1 - 0.55 / h, subtitle, ha="left", va="top", fontsize=11.5, color="#444444")
-    fig._top_reserved = 1 - (0.95 if subtitle else 0.6) / h
+    extra = 0.25 * subtitle.count("\n") if subtitle else 0
+    fig._top_reserved = 1 - ((0.95 + extra) if subtitle else 0.6) / h
     return fig, axes
 
 
