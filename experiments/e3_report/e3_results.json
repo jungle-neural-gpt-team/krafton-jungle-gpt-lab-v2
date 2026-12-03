@@ -30,7 +30,7 @@
       "max_uses_per_token": 4,
       "unused_tail_tokens": 27,
       "tokens_processed_per_epoch": 4556544,
-      "dataset_build_seconds": 1.001,
+      "dataset_build_seconds": 1.5509,
       "dataset_tensor_MB": 69.527,
       "epoch_cost_vs_no_overlap": 4.0
     },
@@ -49,7 +49,7 @@
       "max_uses_per_token": 2,
       "unused_tail_tokens": 59,
       "tokens_processed_per_epoch": 2278272,
-      "dataset_build_seconds": 0.5116,
+      "dataset_build_seconds": 0.6372,
       "dataset_tensor_MB": 34.764,
       "epoch_cost_vs_no_overlap": 2.0
     },
@@ -68,7 +68,7 @@
       "max_uses_per_token": 2,
       "unused_tail_tokens": 91,
       "tokens_processed_per_epoch": 1518848,
-      "dataset_build_seconds": 0.3237,
+      "dataset_build_seconds": 0.4549,
       "dataset_tensor_MB": 23.176,
       "epoch_cost_vs_no_overlap": 1.333
     },
@@ -87,7 +87,7 @@
       "max_uses_per_token": 1,
       "unused_tail_tokens": 59,
       "tokens_processed_per_epoch": 1139200,
-      "dataset_build_seconds": 0.3335,
+      "dataset_build_seconds": 0.347,
       "dataset_tensor_MB": 17.383,
       "epoch_cost_vs_no_overlap": 1.0
     },
@@ -106,7 +106,7 @@
       "max_uses_per_token": 4,
       "unused_tail_tokens": 26,
       "tokens_processed_per_epoch": 327936,
-      "dataset_build_seconds": 0.0916,
+      "dataset_build_seconds": 0.1265,
       "dataset_tensor_MB": 5.004,
       "epoch_cost_vs_no_overlap": 3.997
     },
@@ -125,7 +125,7 @@
       "max_uses_per_token": 2,
       "unused_tail_tokens": 58,
       "tokens_processed_per_epoch": 163968,
-      "dataset_build_seconds": 0.0338,
+      "dataset_build_seconds": 0.0434,
       "dataset_tensor_MB": 2.502,
       "epoch_cost_vs_no_overlap": 1.998
     },
@@ -144,7 +144,7 @@
       "max_uses_per_token": 2,
       "unused_tail_tokens": 90,
       "tokens_processed_per_epoch": 109312,
-      "dataset_build_seconds": 0.0226,
+      "dataset_build_seconds": 0.027,
       "dataset_tensor_MB": 1.668,
       "epoch_cost_vs_no_overlap": 1.332
     },
@@ -163,7 +163,7 @@
       "max_uses_per_token": 1,
       "unused_tail_tokens": 58,
       "tokens_processed_per_epoch": 82048,
-      "dataset_build_seconds": 0.0177,
+      "dataset_build_seconds": 0.028,
       "dataset_tensor_MB": 1.252,
       "epoch_cost_vs_no_overlap": 1.0
     }
@@ -344,6 +344,36 @@
       "light_samples": 320,
       "light_steps_per_epoch": 40,
       "train_cell": ""
+    }
+  ],
+  "ngram_baselines": [
+    {
+      "model": "무작위 추측",
+      "how": "모든 토큰을 같은 확률로",
+      "train_loss": 6.908,
+      "val_loss": 6.908,
+      "gap": 0.0
+    },
+    {
+      "model": "빈도만 앎",
+      "how": "자주 나온 토큰일수록 높은 확률",
+      "train_loss": 6.254,
+      "val_loss": 6.252,
+      "gap": -0.002
+    },
+    {
+      "model": "앞 토큰 1개를 봄",
+      "how": "A 다음에 B가 나온 횟수",
+      "train_loss": 4.115,
+      "val_loss": 4.307,
+      "gap": 0.192
+    },
+    {
+      "model": "앞 토큰 2개를 봄",
+      "how": "A B 다음에 C가 나온 횟수",
+      "train_loss": 3.675,
+      "val_loss": 4.717,
+      "gap": 1.042
     }
   ],
   "not_measured_yet": [

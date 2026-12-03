@@ -36,21 +36,23 @@ stride: max_length × 0.25 / 0.50 / 0.75 / 1.00
 
 결과 파일 (experiments/e3_report/)
 ---------------------------------
-e3_results.json, e3_stride_results.csv, e3_stride.png,
+e3_results.json, e3_stride_results.csv, e3_stride.png, e3_repeat.png, e3_ngram_baseline.csv,
 e3_cross_results.csv, e3_cross.png
 """
 
 import json
+import math
 import time
+from collections import Counter
 
 import numpy as np
 from matplotlib.colors import LogNorm
 from matplotlib.patches import Rectangle
 
 from experiments._common import (
-    GRAY, HERE, LIGHT_CHARS, LM_TRAIN_PATH, TEXT, CachedTokenizer,
+    BLUE, GRAY, HERE, LIGHT_CHARS, LM_TRAIN_PATH, LM_VAL_PATH, TEXT, CachedTokenizer,
     environment_info, finish_figure, hbars, load_tokenizer, question_figure,
-    save_csv, save_figure, save_json, set_korean_font,
+    save_csv, save_figure, save_json, set_korean_font, style_axis,
 )
 from src.dataset import GPTDatasetV1
 
@@ -205,6 +207,84 @@ def plot_cross(rows, path):
     save_figure(fig, path)
 
 
+def ngram_baselines(train_ids: list[int], val_ids: list[int], vocab_size: int, k: float = 0.1) -> list[dict]:
+    """개수만 세는 단순한 모델의 loss(교차 엔트로피, 자연로그).
+
+    학습 데이터에서 "앞 토큰 n−1개 다음에 이 토큰이 나온 횟수"를 세어 확률로 쓴다(add-k 스무딩).
+    GPT 학습 전후의 loss를 비교할 기준선이고, 더 세밀하게 외울수록 학습·검증 loss 차이가
+    벌어지는 과대적합의 모습도 보여 준다.
+    """
+    uni = Counter(train_ids)
+    bi = Counter(zip(train_ids, train_ids[1:]))
+    tri = Counter(zip(train_ids, train_ids[1:], train_ids[2:]))
+    n = len(train_ids)
+
+    def ce_uniform(seq):
+        return math.log(vocab_size)
+
+    def ce_unigram(seq):
+        return -sum(math.log((uni[x] + 1) / (n + vocab_size)) for x in seq) / len(seq)
+
+    def ce_bigram(seq):
+        pairs = list(zip(seq, seq[1:]))
+        return -sum(math.log((bi[(a, b)] + k) / (uni[a] + k * vocab_size)) for a, b in pairs) / len(pairs)
+
+    def ce_trigram(seq):
+        triples = list(zip(seq, seq[1:], seq[2:]))
+        return -sum(math.log((tri[(a, b, c)] + k) / (bi[(a, b)] + k * vocab_size))
+                    for a, b, c in triples) / len(triples)
+
+    rows = []
+    for name, how, fn in (
+        ("무작위 추측", "모든 토큰을 같은 확률로", ce_uniform),
+        ("빈도만 앎", "자주 나온 토큰일수록 높은 확률", ce_unigram),
+        ("앞 토큰 1개를 봄", "A 다음에 B가 나온 횟수", ce_bigram),
+        ("앞 토큰 2개를 봄", "A B 다음에 C가 나온 횟수", ce_trigram),
+    ):
+        tr, va = fn(train_ids), fn(val_ids)
+        rows.append({"model": name, "how": how, "train_loss": round(tr, 3),
+                     "val_loss": round(va, 3), "gap": round(va - tr, 3)})
+    return rows
+
+
+def plot_repeat(rows_full, L, path):
+    """질문: stride를 줄이면 새 데이터가 늘어날까? 막대 = 새 토큰(원본) + 반복된 토큰."""
+    order = sorted(rows_full, key=lambda r: -r["stride_ratio"])     # 비율 1 → 1/4
+    labels = [f"stride {r['stride']}\n입력 시퀀스 {r['samples']:,}개\n배치 {r['steps_per_epoch']:,}개"
+              for r in order]
+    new_tok = [r["total_tokens"] / 1e6 for r in order]
+    processed = [r["tokens_processed_per_epoch"] / 1e6 for r in order]
+    repeat = [p - n for p, n in zip(processed, new_tok)]
+    xs = list(range(len(order)))
+
+    fig, ax = question_figure(
+        figsize=(11, 6.2),
+        title="stride를 줄이면 새 데이터가 늘어날까?",
+        subtitle=(f"조건: max_length {L}, batch_size {BATCH_SIZE} 고정, 같은 학습 텍스트   |   막대 = 1 epoch에 모델이 보는 토큰 수\n"
+                  "파랑: 새 토큰(원본)   회색: 같은 토큰을 다시 보는 부분   |   아래: 만들어지는 입력 시퀀스 수와 배치 수"),
+    )
+    ax.bar(xs, new_tok, width=0.56, color=BLUE, zorder=2)
+    ax.bar(xs, repeat, width=0.56, bottom=new_tok, color=GRAY, zorder=2)
+    for x, n, rp, pr in zip(xs, new_tok, repeat, processed):
+        ax.text(x, n / 2, f"새 토큰\n{n:.2f}백만", ha="center", va="center", fontsize=10.5,
+                color="white", fontweight="bold")
+        top = f"원본의 {pr / n:.2g}배"
+        if rp > 0.6:
+            ax.text(x, n + rp / 2, f"반복\n{rp:.2f}백만", ha="center", va="center", fontsize=10.5,
+                    color="white", fontweight="bold")
+        elif rp > 0.05:
+            top += f"\n(반복 {rp:.2f}백만)"
+        ax.text(x, pr + 0.08, top, ha="center", va="bottom", fontsize=11, color=TEXT)
+    ax.set_xticks(xs)
+    ax.set_xticklabels(labels, fontweight="bold", fontsize=11, color=TEXT)
+    ax.set_ylabel("토큰 수 (백만)")
+    ax.set_ylim(0, max(processed) * 1.15)
+    ax.set_xlabel("stride (오른쪽일수록 겹침이 많음)")
+    style_axis(ax)
+    finish_figure(fig)
+    save_figure(fig, path)
+
+
 def main():
     set_korean_font()
     if not LM_TRAIN_PATH.exists():
@@ -245,6 +325,12 @@ def main():
             print(f"  {r['train_cell']} {r['max_length']}/{r['stride']}: "
                   f"시퀀스(light)={r['light_samples']:,}  step/epoch={r['light_steps_per_epoch']}")
 
+    print("\n[기준선] 개수만 세는 모델의 loss 계산 중...")
+    val_ids = tok.encode(LM_VAL_PATH.read_text(encoding="utf-8"))
+    baseline_rows = ngram_baselines(tok.encode(full_text), val_ids, len(base_tok.id_to_token))
+    for r in baseline_rows:
+        print(f"  {r['model']:<10} train={r['train_loss']:.3f}  val={r['val_loss']:.3f}  gap={r['gap']:+.3f}")
+
     base_full = rows_full[-1]["tokens_processed_per_epoch"]
     for r in rows_full + rows_light:
         base = base_full if r["corpus"] == "full" else rows_light[-1]["tokens_processed_per_epoch"]
@@ -263,6 +349,7 @@ def main():
         "training_candidates": [L // 2, L // 4],
         "rows": rows_full + rows_light,
         "cross_rows": cross_rows,
+        "ngram_baselines": baseline_rows,
         "not_measured_yet": [
             "Training / Validation Loss (stride별)",
             "train-val loss 격차 = 중복 데이터로 인한 과적합 여부",
@@ -273,7 +360,9 @@ def main():
     save_json(results, REPORT_DIR / "e3_results.json")
     save_csv(rows_full + rows_light, REPORT_DIR / "e3_stride_results.csv")
     plot(rows_full, rows_light, L, REPORT_DIR / "e3_stride.png")
+    plot_repeat(rows_full, L, REPORT_DIR / "e3_repeat.png")
     save_csv(cross_rows, REPORT_DIR / "e3_cross_results.csv")
+    save_csv(baseline_rows, REPORT_DIR / "e3_ngram_baseline.csv")
     plot_cross(cross_rows, REPORT_DIR / "e3_cross.png")
 
 
