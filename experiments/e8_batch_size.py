@@ -1,6 +1,6 @@
-# E5 · batch_size 실험 (지금 측정 가능한 데이터·임베딩·출력층 부분, Day 3 범위)
-# 설계: PR #4 experiments_design.md E5 (후보 16 / 32 / 64) + 과제 Light 기본값 8을 기준으로 추가
-# 고정: vocab 1000 (E1), max_length 128 (E2), stride 128 (E3), emb_dim 128 (E4)
+# E8 · batch_size 실험 (지금 측정 가능한 데이터·임베딩·출력층 부분, Day 3 범위)
+# 설계: PR #4 experiments_design.md의 E5 (후보 16 / 32 / 64) + 과제 Light 기본값 8을 기준으로 추가
+# 고정: vocab 1000 (E1), max_length 128 (E5), stride 128 (E6), emb_dim 128 (E7)
 # 전체 모델의 처리량·메모리·loss(수렴)는 모델이 완성되는 Day 7에 측정한다.
 import sys, os, time
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -91,6 +91,6 @@ for ax in axes:
     ax.set_xlabel("batch_size (B)")
 
 fig.tight_layout()
-out = os.path.join(os.path.dirname(__file__), "e5_batch_size.png")
+out = os.path.join(os.path.dirname(__file__), "e8_batch_size.png")
 fig.savefig(out, dpi=120)
 print(f"\n그래프 저장: {out}")

@@ -1,6 +1,6 @@
-# E3 · stride 실험 (데이터 쪽 측정, Day 3 범위)
-# 설계: PR #4 experiments_design.md E3 (후보 = max_length의 1/4, 1/2, 3/4, 1배)
-# 고정: vocab 1000 (E1), max_length 128 (E2에서 선택: 감성 분류에서 리뷰 99.8%를 통째로 담기 위해)
+# E6 · stride 실험 (데이터 쪽 측정, Day 3 범위)
+# 설계: PR #4 experiments_design.md의 E3 (후보 = max_length의 1/4, 1/2, 3/4, 1배)
+# 고정: vocab 1000 (E1), max_length 128 (E5에서 선택: 감성 분류에서 리뷰 99.8%를 통째로 담기 위해)
 # loss·검증 정확도는 Day 7에 이어서 측정한다.
 import sys, os
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -71,6 +71,6 @@ for ax in axes:
     ax.set_xlabel("stride")
 
 fig.tight_layout()
-out = os.path.join(os.path.dirname(__file__), "e3_stride.png")
+out = os.path.join(os.path.dirname(__file__), "e6_stride.png")
 fig.savefig(out, dpi=120)
 print(f"\n그래프 저장: {out}")

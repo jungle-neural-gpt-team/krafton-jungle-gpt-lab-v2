@@ -1,6 +1,6 @@
-# E4 · embedding_dim 실험 (지금 측정 가능한 임베딩·출력층 부분, Day 3 범위)
-# 설계: PR #4 experiments_design.md E4 (후보 64 / 128 / 192, n_heads 고정)
-# 고정: vocab 1000 (E1), max_length 128 (E2), stride 128 (E3), batch 8 (Light)
+# E7 · embedding_dim 실험 (지금 측정 가능한 임베딩·출력층 부분, Day 3 범위)
+# 설계: PR #4 experiments_design.md의 E4 (후보 64 / 128 / 192, n_heads 고정)
+# 고정: vocab 1000 (E1), max_length 128 (E5), stride 128 (E6), batch 8 (Light)
 # TransformerBlock을 포함한 전체 파라미터·학습 시간·loss는 모델이 완성되는 Day 6~7에 측정한다.
 import sys, os, time
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -79,6 +79,6 @@ for ax in axes:
     ax.set_xlabel("emb_dim (C)")
 
 fig.tight_layout()
-out = os.path.join(os.path.dirname(__file__), "e4_embedding_dim.png")
+out = os.path.join(os.path.dirname(__file__), "e7_embedding_dim.png")
 fig.savefig(out, dpi=120)
 print(f"\n그래프 저장: {out}")

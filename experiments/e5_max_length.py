@@ -1,5 +1,5 @@
-# E2 · max_length 실험 (데이터 쪽 측정, Day 3 범위)
-# 설계: PR #4 experiments_design.md E2 (후보 32 / 64 / 128 / 256, E1에서 고른 vocab 1000 고정)
+# E5 · max_length 실험 (데이터 쪽 측정, Day 3 범위)
+# 설계: PR #4 experiments_design.md의 E2 (후보 32 / 64 / 128 / 256, E1에서 고른 vocab 1000 고정)
 # 학습 시간·loss·검증 정확도는 모델이 완성되는 Day 7에 이어서 측정한다.
 import sys, os
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -79,6 +79,6 @@ axes[2].set_xlabel("max_length")
 axes[2].set_ylabel("샘플 수")
 
 fig.tight_layout()
-out = os.path.join(os.path.dirname(__file__), "e2_max_length.png")
+out = os.path.join(os.path.dirname(__file__), "e5_max_length.png")
 fig.savefig(out, dpi=120)
 print(f"\n그래프 저장: {out}")
