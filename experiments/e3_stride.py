@@ -160,47 +160,55 @@ def measure_cross(full_text, light_text, tok) -> list[dict]:
 
 
 def plot_cross(rows, path):
-    """질문: 길이와 겹침을 같이 바꾸면 학습 횟수는 어떻게 달라질까?"""
-    nrow, ncol = len(CROSS_MAX_LENGTHS), len(STRIDE_RATIOS)
-    grid = np.zeros((nrow, ncol))
-    samples = np.zeros((nrow, ncol), dtype=int)
+    """질문: max_length를 바꾸면 배치 개수(= 가중치를 고치는 횟수)도 달라질까?
+
+    열을 stride 비율이 아니라 stride 값 그대로 두어, 같은 열(같은 stride)이면
+    max_length가 달라도 배치 개수가 같다는 것이 세로로 바로 보이게 한다.
+    """
+    strides = sorted({r["stride"] for r in rows})
+    nrow, ncol = len(CROSS_MAX_LENGTHS), len(strides)
+    grid = np.full((nrow, ncol), np.nan)
+    overlap = {}
     for r in rows:
-        i = CROSS_MAX_LENGTHS.index(r["max_length"])
-        j = STRIDE_RATIOS.index(r["stride_ratio"])
+        i, j = CROSS_MAX_LENGTHS.index(r["max_length"]), strides.index(r["stride"])
         grid[i, j] = r["light_steps_per_epoch"]
-        samples[i, j] = r["light_samples"]
+        overlap[(i, j)] = 1 - r["stride"] / r["max_length"]
 
     fig, ax = question_figure(
-        figsize=(11, 6.2),
-        title="max_length와 stride를 같이 바꾸면 학습 횟수는 어떻게 달라질까?",
-        subtitle=(f"데이터: Light 학습 텍스트 (앞 {LIGHT_CHARS:,}자)   |   칸 위: 1 epoch 동안 가중치를 고치는 횟수 (배치 하나 = 입력 시퀀스 {BATCH_SIZE}개)   |   칸 아래: 입력 시퀀스 수\n"
-                  "주황 테두리 ①~④: 모델 구현 후 실제로 학습해 볼 4개 조합"),
+        figsize=(14, 5.8),
+        title="max_length를 바꾸면 배치 개수도 달라질까?",
+        subtitle=(f"데이터: Light 텍스트 {LIGHT_CHARS:,}자   |   칸: 배치 개수 (batch_size {BATCH_SIZE}), 아래는 겹침 비율   |   주황 ①~④: 학습할 조합"),
     )
-    ax.imshow(grid, cmap="Blues", norm=LogNorm(vmin=grid.min() * 0.6, vmax=grid.max() * 1.6),
-              aspect="auto")
-    threshold = np.sqrt(grid.min() * grid.max())
+    vals = grid[~np.isnan(grid)]
+    norm = LogNorm(vmin=vals.min() * 0.6, vmax=vals.max() * 1.6)
+    ax.imshow(np.ma.masked_invalid(grid), cmap="Blues", norm=norm, aspect="auto")
+    threshold = np.sqrt(vals.min() * vals.max()) * 1.6
     for i in range(nrow):
         for j in range(ncol):
-            color = "white" if grid[i, j] > threshold * 1.6 else TEXT
-            ax.text(j, i - 0.08, f"{int(grid[i, j]):,}회", ha="center", va="center",
-                    fontsize=12, fontweight="bold", color=color)
-            ax.text(j, i + 0.22, f"시퀀스 {samples[i, j]:,}개", ha="center", va="center",
+            if np.isnan(grid[i, j]):
+                continue
+            color = "white" if grid[i, j] > threshold else TEXT
+            ax.text(j, i - 0.1, f"{int(grid[i, j]):,}개", ha="center", va="center",
+                    fontsize=12.5, fontweight="bold", color=color)
+            ax.text(j, i + 0.24, f"겹침 {overlap[(i, j)] * 100:.0f}%", ha="center", va="center",
                     fontsize=9.5, color=color)
     for (L, ratio), mark in TRAIN_CELLS.items():
-        i, j = CROSS_MAX_LENGTHS.index(L), STRIDE_RATIOS.index(ratio)
-        ax.add_patch(Rectangle((j - 0.48, i - 0.48), 0.96, 0.96, fill=False,
+        i, j = CROSS_MAX_LENGTHS.index(L), strides.index(int(L * ratio))
+        ax.add_patch(Rectangle((j - 0.47, i - 0.47), 0.94, 0.94, fill=False,
                                edgecolor="#f47230", linewidth=2.5))
         ax.text(j - 0.42, i - 0.40, mark, ha="left", va="top", fontsize=12,
                 fontweight="bold", color="#f47230")
 
     ax.set_xticks(range(ncol))
-    ax.set_xticklabels([f"stride = max_length × {RATIO_LABELS[r]}\n(같은 토큰 {1 / r:.2g}회)" for r in STRIDE_RATIOS],
-                       fontsize=10.5)
+    ax.set_xticklabels([f"{s}" for s in strides], fontweight="bold", color=TEXT, fontsize=11)
     ax.set_yticks(range(nrow))
     ax.set_yticklabels([f"max_length {L}" for L in CROSS_MAX_LENGTHS],
-                       fontweight="bold", color=TEXT, fontsize=10.5)
-    ax.set_xlabel("stride 비율 (오른쪽일수록 겹침이 적음)")
-    ax.tick_params(length=0)
+                       fontweight="bold", color=TEXT, fontsize=11)
+    ax.set_xlabel("stride (다음 입력 시퀀스를 몇 토큰 옮겨서 자르는지)", fontweight="bold")
+    ax.set_xticks(np.arange(-0.5, ncol, 1), minor=True)
+    ax.set_yticks(np.arange(-0.5, nrow, 1), minor=True)
+    ax.grid(which="minor", color="white", linewidth=2)
+    ax.tick_params(which="both", length=0)
     for side in ax.spines.values():
         side.set_visible(False)
     finish_figure(fig)
