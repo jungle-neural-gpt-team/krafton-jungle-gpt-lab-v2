@@ -79,7 +79,7 @@
 
 - 측정 항목: 리뷰별 토큰 길이 분포, 수용률, 잘린 토큰 비율, 입력 시퀀스 수, 학습 시간·메모리, Train/Val Loss, 분류 정확도
 - 분류 정확도를 우선하는 이유: 사전 학습 loss는 context가 길면 앞 문맥을 더 많이 봐서 낮아지는 경향이 있다. "리뷰가 덜 잘린 효과"는 분류 정확도에서 확인한다.
-- 공통 baseline인 `LIGHT_CONFIG`는 고치지 않고, 128 조건은 `{**LIGHT_CONFIG, "context_length": 128}`처럼 복사해 쓴다.
+- E2 결과에 따라 `LIGHT_CONFIG`의 `context_length`를 128로 바꿨다(과제 원래 값 64). 64 조건은 `{**LIGHT_CONFIG, "context_length": 64}`처럼 복사해 쓴다.
 - 선정 기준: 정확도 차이가 작으면 학습 시간과 메모리가 적은 설정을 선택한다.
 
 ### E3. `stride` 실험
