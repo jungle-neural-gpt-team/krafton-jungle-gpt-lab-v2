@@ -27,12 +27,12 @@
 | 100,000자 · 어휘 300개 | 100,000자 | 300 | 32·64칸 |
 | Light 기본 | 100,000자 | 1,000 | 32·64칸 |
 
-프로젝트 루트에서 [README의 빠른 시작](../README.md#빠른-시작)에 따라 데이터를 준비한 뒤 아래 명령을 실행한다.
+프로젝트 루트에서 [README의 빠른 시작](../../README.md#빠른-시작)에 따라 데이터를 준비한 뒤 아래 명령을 실행한다.
 
 ```bash
 python tools/selfcheck.py --day 2              # BPE 구현 검증
-python -m experiments.e1_tokenizer --preview   # 리뷰 3개로 예비 비교
-python -m experiments.e1_tokenizer             # 네 조건 전체 측정과 그래프 생성
+python -m experiments.day02.e1_tokenizer --preview   # 리뷰 3개로 예비 비교
+python -m experiments.day02.e1_tokenizer             # 네 조건 전체 측정과 그래프 생성
 ```
 
 한글 그래프는 설치된 한글 글꼴을 사용한다. 별도 글꼴 파일을 쓰려면 `E1_KOREAN_FONT`에 그 파일의 경로를 지정한다.
