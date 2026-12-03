@@ -25,7 +25,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib import font_manager
 
-from src.bpe import BPETokenizer
+from src.bpe_fast import FastBPETokenizer
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -145,13 +145,14 @@ def environment_info() -> dict:
 # 토크나이저 / 데이터
 # --------------------------------------------------
 
-def load_tokenizer() -> BPETokenizer:
+def load_tokenizer() -> FastBPETokenizer:
+    """E1 토크나이저를 최적화 버전으로 불러온다. 인코딩 결과는 과제 버전(src/bpe.py)과 같다."""
     if not TOKENIZER_PATH.exists():
         raise SystemExit(
             f"토크나이저가 없습니다: {TOKENIZER_PATH}\n"
             "먼저 python -m experiments.e1_tokenizer 를 실행하세요."
         )
-    tok = BPETokenizer()
+    tok = FastBPETokenizer()
     tok.load(TOKENIZER_PATH)
     return tok
 
