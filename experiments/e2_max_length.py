@@ -49,7 +49,7 @@ import time
 from experiments._common import (
     BLUE, CLS_TRAIN_PATH, CLS_VAL_PATH, GRAY, HERE, LIGHT_CHARS,
     LM_TRAIN_PATH, ORANGE, TEXT_2, CachedTokenizer, environment_info,
-    finish_figure, hbars, load_cls_texts, load_tokenizer, percentile,
+    finish_figure, load_cls_texts, load_tokenizer, percentile,
     question_figure, save_csv, save_figure, save_json, set_korean_font,
     style_axis,
 )
@@ -166,24 +166,55 @@ def plot_distribution(val_lengths, stats, rows, path):
 
 
 def plot_tradeoff(rows, chosen, path):
-    """질문: 몇 칸으로 잡아야 리뷰가 잘리지 않고, 그 대가는 얼마일까?"""
+    """질문: max_length를 늘리면 무엇을 얻고 무엇을 잃을까? (두 값 모두 %라서 한 축에 그린다)"""
+    xs = list(range(len(rows)))
     labels = [f"{r['max_length']}칸" for r in rows]
-    fig, axes = question_figure(
-        ncols=2, figsize=(13, 4.4), sharey=True,
-        title="max_length를 몇 칸으로 잡아야 할까?",
-        subtitle="데이터: 감성 분류 검증 리뷰 11,999개   |   방식: max_length보다 긴 리뷰는 자르고, 남는 칸은 pad로 채움 (NSMCDataset)",
-    )
     cov = [r["val_coverage"] * 100 for r in rows]
-    fits = [r["val_reviews_fit"] for r in rows]
-    hbars(axes[0], labels, cov, [f"{c:.1f}%  ({f:,}개)" for c, f in zip(cov, fits)],
-          xmax=130, xlabel="리뷰 전체가 들어가는 비율 (%)",
-          panel_title="리뷰가 잘리지 않는 비율")
     pad = [r["val_padding_ratio"] * 100 for r in rows]
-    hbars(axes[1], labels, pad, [f"{p:.1f}%" for p in pad], color=GRAY,
-          xmax=115, xlabel="배치 안에서 pad가 차지하는 비율 (%)",
-          panel_title="그 대신 늘어나는 pad 비율")
-    for ax in axes:
-        ax.set_xticks(range(0, 101, 20))
+
+    fig, ax = question_figure(
+        figsize=(11, 5.6),
+        title="max_length를 늘리면 무엇을 얻고, 무엇을 잃을까?",
+        subtitle=("데이터: 감성 분류 검증 리뷰 11,999개   |   파랑: 잘리지 않는 리뷰 비율   |   "
+                  "회색: 입력 시퀀스에서 pad(빈칸)가 차지하는 비율"),
+    )
+
+    ci = [r["max_length"] for r in rows].index(chosen)
+    ax.axvspan(ci - 0.32, ci + 0.32, color=BLUE, alpha=0.07, zorder=0)
+
+    ax.plot(xs, cov, color=BLUE, linewidth=2.5, marker="o", markersize=8,
+            markeredgecolor="white", markeredgewidth=2, zorder=3)
+    ax.plot(xs, pad, color=GRAY, linewidth=2.5, marker="o", markersize=8,
+            markeredgecolor="white", markeredgewidth=2, zorder=3)
+    for x, c, p in zip(xs, cov, pad):
+        ax.annotate(f"{c:.1f}%", (x, c), textcoords="offset points", xytext=(0, 11),
+                    ha="center", fontsize=11, color=BLUE, fontweight="bold")
+        ax.annotate(f"{p:.1f}%", (x, p), textcoords="offset points", xytext=(0, -20),
+                    ha="center", fontsize=11, color=TEXT_2)
+    ax.text(xs[0] - 0.12, cov[0] - 9, "잘리지 않는 리뷰", color=BLUE, fontsize=11, ha="left")
+    ax.text(xs[0] - 0.12, pad[0] + 6, "pad 비율", color=TEXT_2, fontsize=11, ha="left")
+
+    # 핵심: 선정값 다음 구간에서 얻는 것과 잃는 것 (빈 공간에 상자를 두고 두 구간을 가리킨다)
+    gain = cov[ci + 1] - cov[ci]
+    loss = pad[ci + 1] - pad[ci]
+    bx, by = ci + 0.62, 38
+    red = "#c0392b"
+    for y0, y1 in ((cov[ci], cov[ci + 1]), (pad[ci], pad[ci + 1])):
+        ax.annotate("", xy=(ci + 0.5, (y0 + y1) / 2), xytext=(bx, by + 9),
+                    arrowprops=dict(arrowstyle="-", color=red, linewidth=1, linestyle="--"))
+    ax.text(bx, by,
+            f"{labels[ci]} → {labels[ci + 1]}\n잘리지 않는 리뷰 +{gain:.1f}%p\npad +{loss:.1f}%p",
+            ha="center", va="center", fontsize=11.5, color=red, linespacing=1.5, zorder=5,
+            bbox=dict(boxstyle="round,pad=0.5", facecolor="white", edgecolor="#ec4647", linewidth=1.5))
+
+    ax.set_xticks(xs)
+    ax.set_xticklabels(labels, fontweight="bold", fontsize=11)
+    ax.set_xlim(-0.4, len(rows) - 0.6)
+    ax.set_ylim(0, 112)
+    ax.set_yticks(range(0, 101, 20))
+    ax.set_ylabel("비율 (%)")
+    ax.set_xlabel("max_length (입력 시퀀스 하나의 토큰 수)")
+    style_axis(ax)
     finish_figure(fig)
     save_figure(fig, path)
 
