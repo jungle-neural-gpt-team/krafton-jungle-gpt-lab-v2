@@ -21,8 +21,8 @@
     "step_6": "nsmc_lm_train.txt와 nsmc_lm_val.txt를 생성한다."
   },
   "e1_data": {
-    "train_file": "/Users/velocitygoal/Desktop/jungle/minigpt/krafton-jungle-gpt-lab-v2/data/nsmc_lm_train.txt",
-    "validation_file": "/Users/velocitygoal/Desktop/jungle/minigpt/krafton-jungle-gpt-lab-v2/data/nsmc_lm_val.txt",
+    "train_file": "/tmp/d3check/data/nsmc_lm_train.txt",
+    "validation_file": "/tmp/d3check/data/nsmc_lm_val.txt",
     "train_text_chars": 1378687,
     "validation_reviews_used": 2000,
     "validation_text_chars": 71664,
@@ -133,13 +133,5 @@
     "context_64": "리뷰의 토큰 수가 64개 이하이면 수용된 것으로 계산한다.",
     "formula": "수용률(%) = Context 크기 이하인 리뷰 수 / 전체 검증 리뷰 수 × 100",
     "limitation": "개별 리뷰가 Context 안에 통째로 들어가는 비율이다. 여러 리뷰를 이어 붙이는 방식이나 긴 리뷰를 분할하는 방식은 측정하지 않는다. 실제 모델의 학습 성능이나 문맥 이해 능력을 직접 나타내는 지표도 아니다."
-  },
-  "optimization_benchmark": {
-    "description": "최적화 그래프의 학습 시간은 현재 E1 실행에서 측정한 값이 아니라 과거 라이트 조건 벤치마크 값이다.",
-    "train_seconds": {
-      "기존 구현": 24.0766,
-      "증분 Pair 업데이트": 3.0282,
-      "Heap 적용(최종 통합)": 1.1209
-    }
   }
 }

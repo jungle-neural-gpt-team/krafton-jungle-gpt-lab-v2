@@ -55,13 +55,13 @@ def run_dataset_sweep(txt, tokenizer):
 
 if __name__ == "__main__":
     from pathlib import Path
-    from src.bpe_fast import FastBPETokenizer  # 결과는 src/bpe.py와 같고 인코딩만 빠름
+    from src.bpe import BPETokenizer
     root = Path(__file__).resolve().parents[1]
     # 학습 텍스트 경로
     txt_path = root / "data" / "nsmc_lm_train.txt"
     txt = txt_path.read_text(encoding="utf-8")
     # 토크나이저 불러오기
     tokenizer_path = root / "experiments" / "e1_report" / "tokenizer.json"
-    tokenizer = FastBPETokenizer()
+    tokenizer = BPETokenizer()
     tokenizer.load(tokenizer_path)
     run_dataset_sweep(txt, tokenizer)

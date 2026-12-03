@@ -54,7 +54,7 @@ def main():
     hbars(axes[1], labels, train, [f"{v:.2f}초" for v in train], color=colors,
           xlabel="BPE 학습 시간 (초)", panel_title="내는 것 ①: BPE 학습 시간")
 
-    enc = [r["encode_optimized_seconds"] for r in picked]
+    enc = [r["encode_seconds"] for r in picked]
     hbars(axes[2], labels, enc, [f"{v:.2f}초" for v in enc], color=colors,
           xlabel=f"리뷰 {n:,}개 인코딩 시간 (초)", panel_title="내는 것 ②: 인코딩 시간")
 

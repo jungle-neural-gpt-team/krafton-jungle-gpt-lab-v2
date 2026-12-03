@@ -78,7 +78,7 @@ text
 
 | 실험 | 핵심 질문 | 데이터 기준 결론 | 근거 | 보고서 |
 |---|---|---|---|---|
-| E1 vocab_size | 어휘 크기는 무조건 크게 잡는 것이 좋은가? | **1,000** | 300 → 1,000에서 리뷰당 토큰 63.3 → 30.2개 (−52%). 대신 BPE 학습 2.4배, 인코딩 2.6배 | [E1](experiments/e1_report/e1_report.md) |
+| E1 vocab_size | 어휘 크기는 무조건 크게 잡는 것이 좋은가? | **1,000** | 300 → 1,000에서 리뷰당 토큰 63.3 → 30.2개 (−52%). 대신 BPE 학습 약 13배, 인코딩 약 9배 | [E1](experiments/e1_report/e1_report.md) |
 | E2 max_length | 초기값은 어떻게 정하는가? | **128** | 분류 리뷰의 99%가 124토큰 이하 → 128이면 99.4%가 잘리지 않음. 256은 +0.6%p에 padding 88% | [E2](experiments/e2_report/e2_report.md) |
 | E3 stride | 샘플끼리 겹치게 둘 것인가? | **= max_length (겹침 없음)** | 겹침으로 늘어난 샘플은 새 데이터가 아니라 같은 토큰 반복 (1/2배 → 2회). stride가 같으면 max_length와 무관하게 step 수가 같음 | [E3](experiments/e3_report/e3_report.md) |
 
