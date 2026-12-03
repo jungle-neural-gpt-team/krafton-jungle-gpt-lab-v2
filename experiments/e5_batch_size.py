@@ -31,16 +31,20 @@ for B in BATCHES:
     dropped = len(dataset) - steps * B                    # drop_last로 버려지는 샘플
     x_mb = B * MAX_LENGTH * EMB_DIM * 4 / 1024**2         # 입력 임베딩 (B, T, C)
     logit_mb = B * MAX_LENGTH * VOCAB * 4 / 1024**2       # logits (B, T, vocab)
+    # 수십 ms짜리 측정이라 한 번 재면 흔들림이 크다 → 준비 운동 3번은 버리고, 20번 재서 중앙값을 쓴다
+    times = []
     with torch.no_grad():
-        start = time.time()
-        for _ in range(5):
+        for rep in range(3 + 20):
+            start = time.perf_counter()
             for idx, _ in loader:
                 logits = out_head(tok_emb(idx) + pos_emb(torch.arange(MAX_LENGTH)))
-        sec = (time.time() - start) / 5
+            if rep >= 3:
+                times.append(time.perf_counter() - start)
+    sec = sorted(times)[len(times) // 2]                  # 1 epoch 시간의 중앙값
     speed = steps * B / sec                               # 초당 처리 샘플 수 (임베딩 + 출력층 기준)
     rows.append((B, steps, dropped, x_mb, logit_mb, speed))
     print(f"batch {B:>2} | 1 epoch step {steps:>3}번 | 버려지는 샘플 {dropped} | "
-          f"1 batch 메모리: 입력 임베딩 {x_mb:.2f}MB + logits {logit_mb:.2f}MB | 처리량 {speed:,.0f} 샘플/초")
+          f"1 batch 메모리: 입력 임베딩 {x_mb:.2f}MB + logits {logit_mb:.2f}MB | 처리량 {speed:,.0f} 샘플/초 | {steps * B}개 처리 {sec * 1000:.0f}ms")
 
 # ---------------- 그래프 ----------------
 import matplotlib
@@ -50,7 +54,7 @@ plt.rcParams["font.family"] = "Malgun Gothic"
 plt.rcParams["axes.unicode_minus"] = False
 labels = [str(r[0]) for r in rows]
 
-fig, axes = plt.subplots(1, 3, figsize=(16, 4.5))
+fig, axes = plt.subplots(1, 4, figsize=(21, 4.5))
 vals = [r[1] for r in rows]
 bars = axes[0].bar(labels, vals, color="tab:blue")
 for b, v in zip(bars, vals):
@@ -73,6 +77,16 @@ for b, v in zip(bars, vals):
     axes[2].text(b.get_x() + b.get_width() / 2, v * 1.02, f"{v:,.0f}", ha="center")
 axes[2].set_title("처리량 (임베딩 + 출력층, CPU)")
 axes[2].set_ylabel("샘플/초")
+
+# 같은 샘플(steps × B개)을 한 번 처리하는 데 걸린 시간 = 샘플 수 ÷ 처리량
+ms = [r[1] * r[0] / r[5] * 1000 for r in rows]
+bars = axes[3].bar(labels, ms, color="tab:red")
+for i, (b, v) in enumerate(zip(bars, ms)):
+    text = f"{v:.0f}ms" if i == 0 else f"{v:.0f}ms\n({v - ms[i - 1]:+.0f}ms)"
+    axes[3].text(b.get_x() + b.get_width() / 2, v * 1.02, text, ha="center")
+axes[3].set_title(f"{rows[0][1] * rows[0][0]}개 샘플 처리 시간 (괄호: 앞 B 대비 변화)")
+axes[3].set_ylabel("ms")
+axes[3].set_ylim(0, max(ms) * 1.25)
 for ax in axes:
     ax.set_xlabel("batch_size (B)")
 
