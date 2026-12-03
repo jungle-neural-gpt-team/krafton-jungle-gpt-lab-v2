@@ -10,7 +10,7 @@ train은 이 두 함수로 "가장 자주 붙어 나오는 pair를 새 token으�
 손으로 검산할 수 있으니, 막히면 tests/test_bpe.py의 예시를 종이에 써 보세요.
 
 이 파일은 과제가 요구한 방식(매 병합마다 pair를 다시 세고 전체 리스트를 병합)만 담는다.
-같은 결과를 더 빠르게 내는 최적화 버전은 src/bpe_fast.py의 FastBPETokenizer에 있다.
+같은 결과를 더 빠르게 내는 최적화 버전은 eungi-bpe-fast 브랜치에 보관했다.
 """
 import json
 from collections import Counter

@@ -27,10 +27,9 @@ E1 실험 — vocab_size가 토큰화 효율에 미치는 영향.
 2. 리뷰당 평균 토큰 수
 3. 문자당 토큰 수
 4. 학습·인코딩·디코딩 시간
-5. 기존 인코딩과 최적화 인코딩 결과 일치 여부
-6. 디코딩 후 원문 복원 여부
-7. Context 32/64 수용 리뷰 수와 수용률
-8. 동일 리뷰별 토큰 수 비교
+5. 디코딩 후 원문 복원 여부
+6. Context 32/64 수용 리뷰 수와 수용률
+7. 동일 리뷰별 토큰 수 비교
 
 실행
 ----
@@ -42,14 +41,12 @@ E1 실험 — vocab_size가 토큰화 효율에 미치는 영향.
 experiments/experiments_report/e1_tokenizer_results.json
 experiments/experiments_report/e1_data_info.json
 experiments/experiments_report/e1_tokenizer.png
-experiments/experiments_report/e1_optimization_comparison.png
 experiments/experiments_report/e1_context_coverage.png
 
 주의
 ----
-- 학습은 src.bpe_fast.FastBPETokenizer(최적화 버전)로 한다. 병합 결과는 과제 버전과 같다
-  (tests/test_bpe_fast.py에서 확인).
-- 기존 인코딩 = src.bpe.BPETokenizer.encode(과제 버전), 최적화 인코딩 = FastBPETokenizer.encode.
+- src.bpe.BPETokenizer(과제 버전)를 사용한다.
+  최적화 버전(증분 pair 갱신·heap·연결 리스트 인코딩)은 eungi-bpe-fast 브랜치에 보관했다.
 - src/bpe.py의 TODO를 먼저 구현해야 한다.
 - Context 수용률은 개별 리뷰가 Context 안에 통째로 들어가는 비율이다.
 - Context 수용률은 실제 모델 학습 성능이나 문맥 이해 능력을 의미하지 않는다.
@@ -67,7 +64,6 @@ from matplotlib import font_manager
 from matplotlib.patches import Patch
 
 from src.bpe import BPETokenizer
-from src.bpe_fast import FastBPETokenizer
 
 
 # --------------------------------------------------
@@ -124,14 +120,6 @@ CONDITIONS = [
     ("긴 텍스트·작은 어휘 크기", 100_000, 300),
     ("라이트", 100_000, 1000),
 ]
-
-# 기존 구현 최적화 과정에서 측정한 라이트 조건 학습 시간
-# 현재 E1 실행에서 다시 측정한 값이 아니라 과거 벤치마크 값이다.
-HISTORICAL_TRAIN_TIMES = {
-    "기존 구현": 24.0766,
-    "증분 Pair 업데이트": 3.0282,
-    "Heap 적용(최종 통합)": 1.1209,
-}
 
 
 # --------------------------------------------------
@@ -276,7 +264,7 @@ def save_json(data: dict | list, path: Path) -> None:
 def train_tokenizer(vocab_size: int, corpus: str):
     """토크나이저 학습 및 학습 시간 측정."""
 
-    tokenizer = FastBPETokenizer(vocab_size=vocab_size)
+    tokenizer = BPETokenizer(vocab_size=vocab_size)
 
     start = time.perf_counter()
     tokenizer.train(corpus)
@@ -302,32 +290,15 @@ def measure(
         corpus,
     )
 
-    # 기존 인코딩 시간
+    # 인코딩 시간
     encode_start = time.perf_counter()
 
     encoded_reviews = [
-        BPETokenizer.encode(tokenizer, review)
-        for review in reviews
-    ]
-
-    encode_seconds = time.perf_counter() - encode_start
-
-    # 최적화 인코딩 시간
-    optimized_start = time.perf_counter()
-
-    optimized_encoded_reviews = [
         tokenizer.encode(review)
         for review in reviews
     ]
 
-    encode_optimized_seconds = (
-        time.perf_counter() - optimized_start
-    )
-
-    # 두 인코딩 결과 비교
-    encode_matches = (
-        encoded_reviews == optimized_encoded_reviews
-    )
+    encode_seconds = time.perf_counter() - encode_start
 
     # 리뷰별 토큰 수
     token_counts = [
@@ -387,13 +358,6 @@ def measure(
             "rate_percent": round(rate, 2),
         }
 
-    # 인코딩 속도 개선 배율
-    encode_speedup = (
-        encode_seconds / encode_optimized_seconds
-        if encode_optimized_seconds > 0
-        else 0
-    )
-
     return {
         "name": condition_name,
         "vocab_size": vocab_size,
@@ -405,13 +369,7 @@ def measure(
 
         "train_seconds": round(train_seconds, 4),
         "encode_seconds": round(encode_seconds, 4),
-        "encode_optimized_seconds": round(
-            encode_optimized_seconds, 4
-        ),
-        "encode_speedup": round(encode_speedup, 4),
         "decode_seconds": round(decode_seconds, 4),
-
-        "encode_matches": encode_matches,
         "decode_matches": decode_matches,
 
         "total_tokens": total_tokens,
@@ -795,160 +753,6 @@ def make_plot(results, path):
 
 
 # --------------------------------------------------
-# 그래프 2. 인코딩 최적화 성능 비교
-# --------------------------------------------------
-
-def make_optimization_plot(
-    results: list[dict],
-    path: Path,
-) -> None:
-    """
-    현재 E1 실행에서 측정한 기존 인코딩과
-    최적화 인코딩의 실행 시간을 비교한다.
-    """
-
-    labels = [
-        "스모크",
-        "5,000자\n큰 어휘",
-        "100,000자\n작은 어휘",
-        "라이트",
-    ]
-
-    original_times = [
-        r["encode_seconds"]
-        for r in results
-    ]
-
-    optimized_times = [
-        r["encode_optimized_seconds"]
-        for r in results
-    ]
-
-    speedups = [
-        r["encode_speedup"]
-        for r in results
-    ]
-
-    x = list(range(len(results)))
-    width = 0.32
-
-    fig, ax = plt.subplots(figsize=(14, 7))
-
-    original_bars = ax.bar(
-        [i - width / 2 for i in x],
-        original_times,
-        width,
-        label="기존 인코딩",
-        color=COLORS["original"],
-        edgecolor="white",
-        linewidth=1,
-    )
-
-    optimized_bars = ax.bar(
-        [i + width / 2 for i in x],
-        optimized_times,
-        width,
-        label="최적화 인코딩",
-        color=COLORS["optimized"],
-        edgecolor="white",
-        linewidth=1,
-    )
-
-    ax.set_title(
-        "기존 인코딩과 최적화 인코딩 실행 시간",
-        pad=22,
-        fontsize=19,
-        fontweight="bold",
-    )
-
-    ax.set_ylabel(
-        "실행 시간(초)",
-        labelpad=12,
-        fontweight="bold",
-    )
-
-    ax.set_xticks(x)
-    ax.set_xticklabels(
-        labels,
-        fontweight="bold",
-    )
-
-    ax.legend(
-        loc="upper right",
-        frameon=False,
-    )
-
-    ax.bar_label(
-        original_bars,
-        labels=[
-            f"{value:.4f}s"
-            for value in original_times
-        ],
-        padding=5,
-        fontsize=10,
-        fontweight="bold",
-    )
-
-    ax.bar_label(
-        optimized_bars,
-        labels=[
-            f"{value:.4f}s"
-            for value in optimized_times
-        ],
-        padding=5,
-        fontsize=10,
-        fontweight="bold",
-    )
-
-    # 속도 개선 배율은 실제 측정값으로 계산
-    for i, ratio in enumerate(speedups):
-        max_value = max(
-            original_times[i],
-            optimized_times[i],
-        )
-
-        if ratio > 1:
-            status = f"{ratio:.2f}배 빠름"
-        elif ratio < 1:
-            status = f"{1 / ratio:.2f}배 느림" if ratio > 0 else "측정 불가"
-        else:
-            status = "동일"
-
-        ax.text(
-            i,
-            max_value * 1.22,
-            status,
-            ha="center",
-            va="bottom",
-            fontsize=10,
-            fontweight="bold",
-            color="#333333",
-        )
-
-    max_time = max(
-        original_times + optimized_times,
-        default=1,
-    )
-
-    ax.set_ylim(0, max_time * 1.55)
-
-    style_axis(ax)
-
-    fig.text(
-        0.5,
-        0.025,
-        "동일한 검증 리뷰 2,000개 인코딩 기준 · 현재 E1 실행 측정값",
-        ha="center",
-        fontsize=11,
-        color="#555555",
-    )
-
-    fig.tight_layout(rect=[0, 0.06, 1, 1])
-
-    save_figure(fig, path)
-
-
-# --------------------------------------------------
 # 그래프 3. Context Coverage
 # --------------------------------------------------
 
@@ -1136,10 +940,7 @@ def main() -> None:
             f"평균토큰={result['avg_tokens_per_review']:>7.3f}  "
             f"문자당토큰={result['tokens_per_char']:>8.5f}  "
             f"학습={result['train_seconds']:>7.4f}s  "
-            f"기존인코딩={result['encode_seconds']:>7.4f}s  "
-            f"최적화인코딩={result['encode_optimized_seconds']:>7.4f}s  "
-            f"속도개선={result['encode_speedup']:>5.2f}배  "
-            f"인코딩일치={result['encode_matches']}  "
+            f"인코딩={result['encode_seconds']:>7.4f}s  "
             f"디코딩={result['decode_seconds']:>7.4f}s  "
             f"복원={result['decode_matches']}  "
             f"Context32={result['fits_in_context_32']:>4}/"
@@ -1164,9 +965,6 @@ def main() -> None:
         _REPORT_DIR / "e1_tokenizer.png"
     )
 
-    optimization_png_path = (
-        _REPORT_DIR / "e1_optimization_comparison.png"
-    )
 
     context_png_path = (
         _REPORT_DIR / "e1_context_coverage.png"
@@ -1210,14 +1008,6 @@ def main() -> None:
         ),
     }
 
-    data_info["optimization_benchmark"] = {
-        "description": (
-            "최적화 그래프의 학습 시간은 현재 E1 실행에서 "
-            "측정한 값이 아니라 과거 라이트 조건 벤치마크 값이다."
-        ),
-        "train_seconds": HISTORICAL_TRAIN_TIMES,
-    }
-
     save_json(
         data_info,
         data_info_path,
@@ -1229,11 +1019,6 @@ def main() -> None:
         png_path,
     )
 
-    make_optimization_plot(
-        results,
-        optimization_png_path,
-    )
-
     make_context_coverage_plot(
         results,
         context_png_path,
@@ -1243,7 +1028,6 @@ def main() -> None:
     print(f"결과 JSON: {results_path}")
     print(f"데이터 정보 JSON: {data_info_path}")
     print(f"토큰화 그래프: {png_path}")
-    print(f"최적화 그래프: {optimization_png_path}")
     print(f"Context Coverage 그래프: {context_png_path}")
 
     print("\n[Context 수용률 해석]")
