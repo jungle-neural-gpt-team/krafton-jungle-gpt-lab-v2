@@ -47,7 +47,9 @@ experiments/experiments_report/e1_context_coverage.png
 
 주의
 ----
-- src.bpe.BPETokenizer를 재사용한다.
+- 학습은 src.bpe_fast.FastBPETokenizer(최적화 버전)로 한다. 병합 결과는 과제 버전과 같다
+  (tests/test_bpe_fast.py에서 확인).
+- 기존 인코딩 = src.bpe.BPETokenizer.encode(과제 버전), 최적화 인코딩 = FastBPETokenizer.encode.
 - src/bpe.py의 TODO를 먼저 구현해야 한다.
 - Context 수용률은 개별 리뷰가 Context 안에 통째로 들어가는 비율이다.
 - Context 수용률은 실제 모델 학습 성능이나 문맥 이해 능력을 의미하지 않는다.
@@ -65,6 +67,7 @@ from matplotlib import font_manager
 from matplotlib.patches import Patch
 
 from src.bpe import BPETokenizer
+from src.bpe_fast import FastBPETokenizer
 
 
 # --------------------------------------------------
@@ -273,7 +276,7 @@ def save_json(data: dict | list, path: Path) -> None:
 def train_tokenizer(vocab_size: int, corpus: str):
     """토크나이저 학습 및 학습 시간 측정."""
 
-    tokenizer = BPETokenizer(vocab_size=vocab_size)
+    tokenizer = FastBPETokenizer(vocab_size=vocab_size)
 
     start = time.perf_counter()
     tokenizer.train(corpus)
@@ -303,7 +306,7 @@ def measure(
     encode_start = time.perf_counter()
 
     encoded_reviews = [
-        tokenizer.encode(review)
+        BPETokenizer.encode(tokenizer, review)
         for review in reviews
     ]
 
@@ -313,7 +316,7 @@ def measure(
     optimized_start = time.perf_counter()
 
     optimized_encoded_reviews = [
-        tokenizer.encode_optimized(review)
+        tokenizer.encode(review)
         for review in reviews
     ]
 
