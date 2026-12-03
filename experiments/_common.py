@@ -196,12 +196,12 @@ def percentile(sorted_values: list[int], q: float) -> int:
 # PR #6 형식 그림: 왼쪽 위 질문 제목 + 조건 부제 + 값 라벨
 # --------------------------------------------------
 
-def question_figure(ncols=1, figsize=(9, 4.5), title="", subtitle="", **kwargs):
+def question_figure(ncols=1, figsize=(9, 4.5), title="", subtitle="", nrows=1, **kwargs):
     """왼쪽 위에 질문(제목)과 조건(부제)을 단 그림. 결론은 제목에 쓰지 않는다.
 
     위치는 그림 위쪽에서 인치 단위로 고정한다. 그린 뒤 finish_figure()를 호출한다.
     """
-    fig, axes = plt.subplots(1, ncols, figsize=figsize, **kwargs)
+    fig, axes = plt.subplots(nrows, ncols, figsize=figsize, **kwargs)
     h = figsize[1]
     fig.text(0.012, 1 - 0.12 / h, title, ha="left", va="top", fontsize=17, fontweight="bold", color=TEXT)
     if subtitle:
