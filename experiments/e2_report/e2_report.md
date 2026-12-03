@@ -89,4 +89,4 @@ python -m experiments.e2_max_length   # 측정, CSV·JSON·그래프 생성 (약
 
 - **교차 확인** — Light 텍스트의 샘플 수(2,565 / 1,282 / 641 / 320)가 팀원 PR #7과 같았다. 전체 텍스트의 샘플 수는 이전 E2·E3 조합 실험(`e2_e3_dataset_results.csv`)과 같았다.
 - **재현성** — 같은 명령을 세 번 실행했을 때 모든 수치가 같았다.
-- **참고 자료** — [측정값 JSON](e2_results.json) · [CSV](e2_max_length_results.csv) · [실험 스크립트](../e2_max_length.py) · [이전 E2·E3 조합 보고서](e2_e3_sweep_report.md) · [팀원 PR #7](https://github.com/jungle-neural-gpt-team/krafton-jungle-gpt-lab-v2/pull/7)
+- **참고 자료** — [측정값 JSON](e2_results.json) · [CSV](e2_max_length_results.csv) · [실험 스크립트](../e2_max_length.py) · [이전 E2·E3 조합 보고서](e2_e3_sweep_report.md)
