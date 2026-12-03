@@ -1,38 +1,38 @@
 # E3 · stride를 max_length의 몇 배로 할까?
 
-> **질문** — 텍스트를 `max_length` 크기의 윈도로 자를 때, 윈도를 얼마씩 옮길까(`stride`)? 샘플끼리 겹치게 할까, 겹치지 않게 할까?
+> **질문** — GPT 사전 학습에서 이어 붙인 텍스트를 `max_length`칸짜리 입력 시퀀스로 자를 때, 다음 시퀀스는 몇 토큰 옮겨서 자를까(`stride`)? 시퀀스끼리 겹치게 할까, 겹치지 않게 할까?
 >
-> **답** — **stride = max_length (비율 1, 겹침 없음)**에서 시작한다. 비율을 줄여 늘어나는 샘플은 새 데이터가 아니라 같은 토큰의 반복이다.
+> **답** — **stride = max_length (비율 1, 겹침 없음)**에서 시작한다. 비율을 줄여 늘어나는 입력 시퀀스는 새 데이터가 아니라 같은 토큰의 반복이다.
 
 ## 1. stride는 max_length에 대한 비율로 본다
 
 토큰 8개를 `max_length` 4로 자르면:
 
 ```
-stride 4 (비율 1):    [1 2 3 4] [5 6 7 8]                → 샘플 2개, 겹침 없음
-stride 2 (비율 1/2):  [1 2 3 4] [3 4 5 6] [5 6 7 8]      → 샘플 3개, 3~6번 토큰을 두 번 봄
+stride 4 (비율 1):    [1 2 3 4] [5 6 7 8]                → 입력 시퀀스 2개, 겹침 없음
+stride 2 (비율 1/2):  [1 2 3 4] [3 4 5 6] [5 6 7 8]      → 입력 시퀀스 3개, 3~6번 토큰을 두 번 봄
 ```
 
 비율(stride ÷ max_length) 하나로 아래가 모두 정해진다. 실제 측정(max_length 128, 학습 텍스트 1,139,259토큰)도 그대로 맞았다.
 
-| stride 비율 | 이웃 샘플과 겹치는 부분 | 같은 토큰을 보는 횟수 | 샘플 수 | 1 epoch 학습 비용 |
+| stride 비율 | 이웃 시퀀스와 겹치는 부분 | 같은 토큰을 보는 횟수 | 입력 시퀀스 수 | 1 epoch 학습 비용 |
 |---:|---:|---:|---:|---:|
 | **1** | 0% | 1회 | 8,900개 | 1배 |
 | 3/4 | 25% | 1~2회 (고르지 않음) | 11,866개 | 1.33배 |
 | 1/2 | 50% | 2회 | 17,799개 | 2배 |
 | 1/4 | 75% | 4회 | 35,598개 | 4배 |
 
-- 비율을 줄이면 샘플이 늘지만 **원본 텍스트는 그대로**다. 같은 문장을 여러 번 보여 주는 것이다.
-- 그만큼 1 epoch(샘플 전체를 한 바퀴)에 드는 시간도 늘고, 같은 문장을 외워 버릴(과적합) 위험도 커진다. 교재 2.6절도 stride를 max_length와 같게 둔다.
+- 비율을 줄이면 입력 시퀀스가 늘지만 **원본 텍스트는 그대로**다. 같은 문장을 여러 번 보여 주는 것이다.
+- 그만큼 1 epoch(입력 시퀀스 전체를 한 바퀴)에 드는 시간도 늘고, 같은 문장을 외워 버릴(과적합) 위험도 커진다. 교재 2.6절도 stride를 max_length와 같게 둔다.
 
 ## 2. max_length와 같이 바꾸면
 
-max_length 4개 × stride 비율 4개, 16개 조합을 모두 만들어 1 epoch 동안 가중치를 고치는 횟수(샘플 8개씩 묶어 한 번씩)를 셌다.
+max_length 4개 × stride 비율 4개, 16개 조합을 모두 만들어 1 epoch 동안 가중치를 고치는 횟수(입력 시퀀스 8개를 배치 하나로 묶어 한 번씩)를 셌다.
 
 ![max_length × stride 교차](e3_cross.png)
 
-- **학습 횟수는 stride가 정한다.** 샘플 수가 "전체 토큰 ÷ stride"라서, stride가 같으면 max_length가 달라도 횟수가 같다. 예를 들어 64/64와 128/64는 둘 다 160회다.
-- 정리하면 **stride는 학습 횟수를, max_length는 샘플 하나의 길이를, 둘의 비율은 같은 토큰을 보는 횟수를 정한다.**
+- **학습 횟수는 stride가 정한다.** 입력 시퀀스 수가 "전체 토큰 ÷ stride"라서, stride가 같으면 max_length가 달라도 횟수가 같다. 예를 들어 64/64와 128/64는 둘 다 160회다.
+- 정리하면 **stride는 학습 횟수를, max_length는 입력 시퀀스 하나의 길이를, 둘의 비율은 같은 토큰을 보는 횟수를 정한다.**
 
 ## 3. 결론
 
@@ -42,4 +42,4 @@ max_length 4개 × stride 비율 4개, 16개 조합을 모두 만들어 1 epoch 
 
 ---
 
-**조건과 재현** — 토크나이저 vocab 1,000(E1) · max_length는 E2 결과(`e2_results.json`)에서 읽음 · 텍스트 `nsmc_lm_train.txt`(전체 1,139,259토큰, Light 앞 10만 자 82,106토큰) · 샘플 8개씩 묶음, 남는 샘플은 버림 · 사용 코드 `src/bpe.py`, `src/dataset.py` · 실행 `python -m experiments.e3_stride` · 결과 [JSON](e3_results.json), [stride CSV](e3_stride_results.csv), [교차 CSV](e3_cross_results.csv)
+**조건과 재현** — 토크나이저 vocab 1,000(E1) · max_length는 E2 결과(`e2_results.json`)에서 읽음 · 텍스트 `nsmc_lm_train.txt`(전체 1,139,259토큰, Light 앞 10만 자 82,106토큰) · batch_size 8, 배치를 못 채운 입력 시퀀스는 버림(`drop_last=True`) · 사용 코드 `src/bpe.py`, `src/dataset.py` · 실행 `python -m experiments.e3_stride` · 결과 [JSON](e3_results.json), [stride CSV](e3_stride_results.csv), [교차 CSV](e3_cross_results.csv)
