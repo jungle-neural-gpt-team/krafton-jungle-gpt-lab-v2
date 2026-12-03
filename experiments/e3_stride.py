@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 """
-E3 사전 실험 — stride가 학습 샘플 수·데이터 중복·epoch 비용에 미치는 영향.
+E3 사전 실험 — stride가 입력 시퀀스 수·데이터 중복·epoch 비용에 미치는 영향.
 
 핵심 질문
 ---------
 E2에서 고른 max_length를 고정했을 때, 슬라이딩 윈도를 얼마씩 옮길 것인가?
-stride를 줄이면 샘플이 늘어나지만, 그것이 "새 데이터"인지 "같은 토큰의 반복"인지 측정한다.
+stride를 줄이면 입력 시퀀스가 늘어나지만, 그것이 "새 데이터"인지 "같은 토큰의 반복"인지 측정한다.
 
 고정 조건
 ---------
@@ -20,11 +20,11 @@ stride: max_length × 0.25 / 0.50 / 0.75 / 1.00
 
 지금 측정하는 것 (✅) — 실제 GPTDatasetV1로 생성한 결과
 -----------------------------------------------------
-- 샘플 수, epoch당 step 수, epoch당 처리 토큰 수 (stride = max_length 대비 배수)
-- 인접 샘플 간 실제 중복 토큰 수 (생성된 텐서에서 직접 확인)
+- 입력 시퀀스 수, epoch당 학습 횟수, epoch당 처리 토큰 수 (stride = max_length 대비 배수)
+- 인접 입력 시퀀스 간 실제 중복 토큰 수 (생성된 텐서에서 직접 확인)
 - 중복 토큰 비율, 토큰당 평균 등장 횟수, 한 번도 안 쓰이는 꼬리 토큰
 - Dataset 생성 시간, Dataset 텐서 메모리
-- 교차: max_length 32/64/128/256 × stride 비율 1/4/1/2/3/4/1 (16개 조합)의 샘플 수·step 수
+- 교차: max_length 32/64/128/256 × stride 비율 1/4/1/2/3/4/1 (16개 조합)의 입력 시퀀스 수·학습 횟수
 
 아직 측정할 수 없는 것 (⏸ 모델/학습 구현 후)
 ------------------------------------------
@@ -83,7 +83,7 @@ def measure(text: str, tokenizer: CachedTokenizer, L: int, stride: int) -> dict:
 
     samples = len(ds)
 
-    # 인접 샘플 실제 중복: 다음 윈도의 앞부분 == 이전 윈도의 뒷부분인 길이
+    # 인접 입력 시퀀스 실제 중복: 다음 윈도의 앞부분 == 이전 윈도의 뒷부분인 길이
     overlap_measured = 0
     if samples >= 2:
         a, b = ds.input_ids[0], ds.input_ids[1]
@@ -126,17 +126,17 @@ def plot(rows_full, rows_light, L, path):
     )
     samples = [r["samples"] for r in rows_full]
     hbars(axes[0], labels, samples, [f"{v:,}개" for v in samples],
-          xlabel="샘플 수 (개)", panel_title="만들어지는 샘플 수")
+          xlabel="입력 시퀀스 수 (개)", panel_title="만들어지는 입력 시퀀스 수")
     uses = [r["avg_uses_per_token"] for r in rows_full]
     hbars(axes[1], labels, uses, [f"{v:.2f}회" for v in uses], color=GRAY,
-          xlabel="원본 토큰 하나가 들어가는 샘플 수 (회, 평균)",
+          xlabel="원본 토큰 하나가 들어가는 입력 시퀀스 수 (회, 평균)",
           panel_title="같은 토큰이 반복되는 횟수")
     finish_figure(fig)
     save_figure(fig, path)
 
 
 def measure_cross(full_text, light_text, tok) -> list[dict]:
-    """max_length × stride 비율 16개 조합을 실제 GPTDatasetV1로 생성해 샘플 수·step 수 측정."""
+    """max_length × stride 비율 16개 조합을 실제 GPTDatasetV1로 생성해 입력 시퀀스 수·학습 횟수 측정."""
     rows = []
     for L in CROSS_MAX_LENGTHS:
         for ratio in STRIDE_RATIOS:
@@ -171,7 +171,7 @@ def plot_cross(rows, path):
     fig, ax = question_figure(
         figsize=(11, 6.2),
         title="max_length와 stride를 같이 바꾸면 학습 횟수는 어떻게 달라질까?",
-        subtitle=(f"데이터: Light 학습 텍스트 (앞 {LIGHT_CHARS:,}자)   |   칸 위: 1 epoch 동안 가중치를 고치는 횟수 (샘플 {BATCH_SIZE}개씩)   |   칸 아래: 샘플 수\n"
+        subtitle=(f"데이터: Light 학습 텍스트 (앞 {LIGHT_CHARS:,}자)   |   칸 위: 1 epoch 동안 가중치를 고치는 횟수 (배치 하나 = 입력 시퀀스 {BATCH_SIZE}개)   |   칸 아래: 입력 시퀀스 수\n"
                   "주황 테두리 ①~④: 모델 구현 후 실제로 학습해 볼 4개 조합"),
     )
     ax.imshow(grid, cmap="Blues", norm=LogNorm(vmin=grid.min() * 0.6, vmax=grid.max() * 1.6),
@@ -182,7 +182,7 @@ def plot_cross(rows, path):
             color = "white" if grid[i, j] > threshold * 1.6 else TEXT
             ax.text(j, i - 0.08, f"{int(grid[i, j]):,}회", ha="center", va="center",
                     fontsize=12, fontweight="bold", color=color)
-            ax.text(j, i + 0.22, f"샘플 {samples[i, j]:,}개", ha="center", va="center",
+            ax.text(j, i + 0.22, f"시퀀스 {samples[i, j]:,}개", ha="center", va="center",
                     fontsize=9.5, color=color)
     for (L, ratio), mark in TRAIN_CELLS.items():
         i, j = CROSS_MAX_LENGTHS.index(L), STRIDE_RATIOS.index(ratio)
@@ -230,7 +230,7 @@ def main():
             bucket.append({"corpus": name, "max_length": L, "stride": stride, "stride_ratio": ratio, **m})
         f, li = rows_full[-1], rows_light[-1]
         print(
-            f"stride={stride:3d}  샘플(full/light)={f['samples']:,}/{li['samples']:,}  "
+            f"stride={stride:3d}  시퀀스(full/light)={f['samples']:,}/{li['samples']:,}  "
             f"중복={f['overlap_tokens']}(실측 {f['overlap_tokens_measured']})  "
             f"중복비율={f['duplicate_token_ratio'] * 100:.1f}%  "
             f"평균등장={f['avg_uses_per_token']:.2f}×  "
@@ -243,7 +243,7 @@ def main():
     for r in cross_rows:
         if r["train_cell"]:
             print(f"  {r['train_cell']} {r['max_length']}/{r['stride']}: "
-                  f"샘플(light)={r['light_samples']:,}  step/epoch={r['light_steps_per_epoch']}")
+                  f"시퀀스(light)={r['light_samples']:,}  step/epoch={r['light_steps_per_epoch']}")
 
     base_full = rows_full[-1]["tokens_processed_per_epoch"]
     for r in rows_full + rows_light:

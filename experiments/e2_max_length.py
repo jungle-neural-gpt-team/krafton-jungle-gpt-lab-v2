@@ -25,7 +25,7 @@ max_length: 32 / 64 / 128 / 256
 --------------------
 A. 감성 분류 리뷰(Day 8 입력)의 토큰 길이 분포와 백분위수
 B. 후보별 리뷰 수용률, 잘리는 토큰 비율, padding 비율 (NSMCDataset은 max_length로 자르고 pad를 붙인다)
-C. GPT 사전 학습 데이터셋(GPTDatasetV1, stride=max_length)의 샘플 수·epoch당 step 수·버려지는 꼬리 토큰,
+C. GPT 사전 학습 데이터셋(GPTDatasetV1, stride=max_length)의 입력 시퀀스 수·epoch당 학습 횟수·버려지는 꼬리 토큰,
    Dataset 생성 시간·텐서 메모리
 
 아직 측정할 수 없는 것 (⏸ 모델/학습 구현 후)
@@ -253,7 +253,7 @@ def main():
             f"L={L:3d}  수용률={row['val_coverage'] * 100:6.2f}%  "
             f"잘린토큰={row['val_truncated_token_ratio'] * 100:5.2f}%  "
             f"padding={row['val_padding_ratio'] * 100:5.1f}%  "
-            f"샘플(light/full)={light['samples']:,}/{full['samples']:,}  "
+            f"시퀀스(light/full)={light['samples']:,}/{full['samples']:,}  "
             f"step/epoch(light)={light['steps_per_epoch']}"
         )
 
