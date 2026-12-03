@@ -30,7 +30,7 @@
       "max_uses_per_token": 4,
       "unused_tail_tokens": 27,
       "tokens_processed_per_epoch": 4556544,
-      "dataset_build_seconds": 0.9274,
+      "dataset_build_seconds": 1.001,
       "dataset_tensor_MB": 69.527,
       "epoch_cost_vs_no_overlap": 4.0
     },
@@ -49,7 +49,7 @@
       "max_uses_per_token": 2,
       "unused_tail_tokens": 59,
       "tokens_processed_per_epoch": 2278272,
-      "dataset_build_seconds": 0.4642,
+      "dataset_build_seconds": 0.5116,
       "dataset_tensor_MB": 34.764,
       "epoch_cost_vs_no_overlap": 2.0
     },
@@ -68,7 +68,7 @@
       "max_uses_per_token": 2,
       "unused_tail_tokens": 91,
       "tokens_processed_per_epoch": 1518848,
-      "dataset_build_seconds": 0.3055,
+      "dataset_build_seconds": 0.3237,
       "dataset_tensor_MB": 23.176,
       "epoch_cost_vs_no_overlap": 1.333
     },
@@ -87,7 +87,7 @@
       "max_uses_per_token": 1,
       "unused_tail_tokens": 59,
       "tokens_processed_per_epoch": 1139200,
-      "dataset_build_seconds": 0.3704,
+      "dataset_build_seconds": 0.3335,
       "dataset_tensor_MB": 17.383,
       "epoch_cost_vs_no_overlap": 1.0
     },
@@ -106,7 +106,7 @@
       "max_uses_per_token": 4,
       "unused_tail_tokens": 26,
       "tokens_processed_per_epoch": 327936,
-      "dataset_build_seconds": 0.0697,
+      "dataset_build_seconds": 0.0916,
       "dataset_tensor_MB": 5.004,
       "epoch_cost_vs_no_overlap": 3.997
     },
@@ -125,7 +125,7 @@
       "max_uses_per_token": 2,
       "unused_tail_tokens": 58,
       "tokens_processed_per_epoch": 163968,
-      "dataset_build_seconds": 0.0323,
+      "dataset_build_seconds": 0.0338,
       "dataset_tensor_MB": 2.502,
       "epoch_cost_vs_no_overlap": 1.998
     },
@@ -144,7 +144,7 @@
       "max_uses_per_token": 2,
       "unused_tail_tokens": 90,
       "tokens_processed_per_epoch": 109312,
-      "dataset_build_seconds": 0.0208,
+      "dataset_build_seconds": 0.0226,
       "dataset_tensor_MB": 1.668,
       "epoch_cost_vs_no_overlap": 1.332
     },
@@ -163,9 +163,187 @@
       "max_uses_per_token": 1,
       "unused_tail_tokens": 58,
       "tokens_processed_per_epoch": 82048,
-      "dataset_build_seconds": 0.0157,
+      "dataset_build_seconds": 0.0177,
       "dataset_tensor_MB": 1.252,
       "epoch_cost_vs_no_overlap": 1.0
+    }
+  ],
+  "cross_rows": [
+    {
+      "max_length": 32,
+      "stride": 8,
+      "stride_ratio": 0.25,
+      "overlap_ratio": 0.75,
+      "repeat_per_token": 4.0,
+      "full_samples": 142404,
+      "light_samples": 10260,
+      "light_steps_per_epoch": 1282,
+      "train_cell": ""
+    },
+    {
+      "max_length": 32,
+      "stride": 16,
+      "stride_ratio": 0.5,
+      "overlap_ratio": 0.5,
+      "repeat_per_token": 2.0,
+      "full_samples": 71202,
+      "light_samples": 5130,
+      "light_steps_per_epoch": 641,
+      "train_cell": ""
+    },
+    {
+      "max_length": 32,
+      "stride": 24,
+      "stride_ratio": 0.75,
+      "overlap_ratio": 0.25,
+      "repeat_per_token": 1.33,
+      "full_samples": 47468,
+      "light_samples": 3420,
+      "light_steps_per_epoch": 427,
+      "train_cell": ""
+    },
+    {
+      "max_length": 32,
+      "stride": 32,
+      "stride_ratio": 1.0,
+      "overlap_ratio": 0.0,
+      "repeat_per_token": 1.0,
+      "full_samples": 35601,
+      "light_samples": 2565,
+      "light_steps_per_epoch": 320,
+      "train_cell": ""
+    },
+    {
+      "max_length": 64,
+      "stride": 16,
+      "stride_ratio": 0.25,
+      "overlap_ratio": 0.75,
+      "repeat_per_token": 4.0,
+      "full_samples": 71200,
+      "light_samples": 5128,
+      "light_steps_per_epoch": 641,
+      "train_cell": ""
+    },
+    {
+      "max_length": 64,
+      "stride": 32,
+      "stride_ratio": 0.5,
+      "overlap_ratio": 0.5,
+      "repeat_per_token": 2.0,
+      "full_samples": 35600,
+      "light_samples": 2564,
+      "light_steps_per_epoch": 320,
+      "train_cell": "②"
+    },
+    {
+      "max_length": 64,
+      "stride": 48,
+      "stride_ratio": 0.75,
+      "overlap_ratio": 0.25,
+      "repeat_per_token": 1.33,
+      "full_samples": 23734,
+      "light_samples": 1710,
+      "light_steps_per_epoch": 213,
+      "train_cell": ""
+    },
+    {
+      "max_length": 64,
+      "stride": 64,
+      "stride_ratio": 1.0,
+      "overlap_ratio": 0.0,
+      "repeat_per_token": 1.0,
+      "full_samples": 17800,
+      "light_samples": 1282,
+      "light_steps_per_epoch": 160,
+      "train_cell": "①"
+    },
+    {
+      "max_length": 128,
+      "stride": 32,
+      "stride_ratio": 0.25,
+      "overlap_ratio": 0.75,
+      "repeat_per_token": 4.0,
+      "full_samples": 35598,
+      "light_samples": 2562,
+      "light_steps_per_epoch": 320,
+      "train_cell": ""
+    },
+    {
+      "max_length": 128,
+      "stride": 64,
+      "stride_ratio": 0.5,
+      "overlap_ratio": 0.5,
+      "repeat_per_token": 2.0,
+      "full_samples": 17799,
+      "light_samples": 1281,
+      "light_steps_per_epoch": 160,
+      "train_cell": "④"
+    },
+    {
+      "max_length": 128,
+      "stride": 96,
+      "stride_ratio": 0.75,
+      "overlap_ratio": 0.25,
+      "repeat_per_token": 1.33,
+      "full_samples": 11866,
+      "light_samples": 854,
+      "light_steps_per_epoch": 106,
+      "train_cell": ""
+    },
+    {
+      "max_length": 128,
+      "stride": 128,
+      "stride_ratio": 1.0,
+      "overlap_ratio": 0.0,
+      "repeat_per_token": 1.0,
+      "full_samples": 8900,
+      "light_samples": 641,
+      "light_steps_per_epoch": 80,
+      "train_cell": "③"
+    },
+    {
+      "max_length": 256,
+      "stride": 64,
+      "stride_ratio": 0.25,
+      "overlap_ratio": 0.75,
+      "repeat_per_token": 4.0,
+      "full_samples": 17797,
+      "light_samples": 1279,
+      "light_steps_per_epoch": 159,
+      "train_cell": ""
+    },
+    {
+      "max_length": 256,
+      "stride": 128,
+      "stride_ratio": 0.5,
+      "overlap_ratio": 0.5,
+      "repeat_per_token": 2.0,
+      "full_samples": 8899,
+      "light_samples": 640,
+      "light_steps_per_epoch": 80,
+      "train_cell": ""
+    },
+    {
+      "max_length": 256,
+      "stride": 192,
+      "stride_ratio": 0.75,
+      "overlap_ratio": 0.25,
+      "repeat_per_token": 1.33,
+      "full_samples": 5933,
+      "light_samples": 427,
+      "light_steps_per_epoch": 53,
+      "train_cell": ""
+    },
+    {
+      "max_length": 256,
+      "stride": 256,
+      "stride_ratio": 1.0,
+      "overlap_ratio": 0.0,
+      "repeat_per_token": 1.0,
+      "full_samples": 4450,
+      "light_samples": 320,
+      "light_steps_per_epoch": 40,
+      "train_cell": ""
     }
   ],
   "not_measured_yet": [

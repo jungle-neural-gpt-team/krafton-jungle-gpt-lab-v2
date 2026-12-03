@@ -24,6 +24,7 @@ stride: max_length × 0.25 / 0.50 / 0.75 / 1.00
 - 인접 샘플 간 실제 중복 토큰 수 (생성된 텐서에서 직접 확인)
 - 중복 토큰 비율, 토큰당 평균 등장 횟수, 한 번도 안 쓰이는 꼬리 토큰
 - Dataset 생성 시간, Dataset 텐서 메모리
+- 교차: max_length 32/64/128/256 × stride 비율 1/4/1/2/3/4/1 (16개 조합)의 샘플 수·step 수
 
 아직 측정할 수 없는 것 (⏸ 모델/학습 구현 후)
 ------------------------------------------
@@ -35,16 +36,19 @@ stride: max_length × 0.25 / 0.50 / 0.75 / 1.00
 
 결과 파일 (experiments/e3_report/)
 ---------------------------------
-e3_results.json, e3_stride_results.csv, e3_stride.png
+e3_results.json, e3_stride_results.csv, e3_stride.png,
+e3_cross_results.csv, e3_cross.png
 """
 
 import json
 import time
 
 import numpy as np
+from matplotlib.colors import LogNorm
+from matplotlib.patches import Rectangle
 
 from experiments._common import (
-    GRAY, HERE, LIGHT_CHARS, LM_TRAIN_PATH, CachedTokenizer,
+    GRAY, HERE, LIGHT_CHARS, LM_TRAIN_PATH, TEXT, CachedTokenizer,
     environment_info, finish_figure, hbars, load_tokenizer, question_figure,
     save_csv, save_figure, save_json, set_korean_font,
 )
@@ -54,6 +58,10 @@ REPORT_DIR = HERE / "e3_report"
 E2_RESULTS = HERE / "e2_report" / "e2_results.json"
 
 STRIDE_RATIOS = [0.25, 0.50, 0.75, 1.00]
+CROSS_MAX_LENGTHS = [32, 64, 128, 256]
+# 2단계 2×2 학습 조합 (설계 문서 4.2절): (max_length, stride 비율) → 번호
+TRAIN_CELLS = {(64, 1.00): "①", (64, 0.50): "②", (128, 1.00): "③", (128, 0.50): "④"}
+RATIO_LABELS = {0.25: "1/4", 0.50: "1/2", 0.75: "3/4", 1.00: "1"}
 BATCH_SIZE = 8
 DEFAULT_MAX_LENGTH = 128
 
@@ -127,6 +135,76 @@ def plot(rows_full, rows_light, L, path):
     save_figure(fig, path)
 
 
+def measure_cross(full_text, light_text, tok) -> list[dict]:
+    """max_length × stride 비율 16개 조합을 실제 GPTDatasetV1로 생성해 샘플 수·step 수 측정."""
+    rows = []
+    for L in CROSS_MAX_LENGTHS:
+        for ratio in STRIDE_RATIOS:
+            stride = max(1, int(L * ratio))
+            full = GPTDatasetV1(full_text, tok, max_length=L, stride=stride)
+            light = GPTDatasetV1(light_text, tok, max_length=L, stride=stride)
+            rows.append({
+                "max_length": L,
+                "stride": stride,
+                "stride_ratio": ratio,
+                "overlap_ratio": round(1 - stride / L, 4),
+                "repeat_per_token": round(L / stride, 2),
+                "full_samples": len(full),
+                "light_samples": len(light),
+                "light_steps_per_epoch": len(light) // BATCH_SIZE,
+                "train_cell": TRAIN_CELLS.get((L, ratio), ""),
+            })
+    return rows
+
+
+def plot_cross(rows, path):
+    """질문: 길이와 겹침을 같이 바꾸면 학습 step은 어떻게 달라질까?"""
+    nrow, ncol = len(CROSS_MAX_LENGTHS), len(STRIDE_RATIOS)
+    grid = np.zeros((nrow, ncol))
+    samples = np.zeros((nrow, ncol), dtype=int)
+    for r in rows:
+        i = CROSS_MAX_LENGTHS.index(r["max_length"])
+        j = STRIDE_RATIOS.index(r["stride_ratio"])
+        grid[i, j] = r["light_steps_per_epoch"]
+        samples[i, j] = r["light_samples"]
+
+    fig, ax = question_figure(
+        figsize=(11, 6.2),
+        title="길이와 겹침을 같이 바꾸면 학습 step은 어떻게 달라질까?",
+        subtitle=(f"데이터: Light 학습 텍스트 (앞 {LIGHT_CHARS:,}자)   |   칸 안: 1 epoch step 수 (batch {BATCH_SIZE}) "
+                  "/ 샘플 수   |   테두리: 2단계 학습 조합 ①~④"),
+    )
+    ax.imshow(grid, cmap="Blues", norm=LogNorm(vmin=grid.min() * 0.6, vmax=grid.max() * 1.6),
+              aspect="auto")
+    threshold = np.sqrt(grid.min() * grid.max())
+    for i in range(nrow):
+        for j in range(ncol):
+            color = "white" if grid[i, j] > threshold * 1.6 else TEXT
+            ax.text(j, i - 0.08, f"{int(grid[i, j]):,} step", ha="center", va="center",
+                    fontsize=12, fontweight="bold", color=color)
+            ax.text(j, i + 0.22, f"샘플 {samples[i, j]:,}개", ha="center", va="center",
+                    fontsize=9.5, color=color)
+    for (L, ratio), mark in TRAIN_CELLS.items():
+        i, j = CROSS_MAX_LENGTHS.index(L), STRIDE_RATIOS.index(ratio)
+        ax.add_patch(Rectangle((j - 0.48, i - 0.48), 0.96, 0.96, fill=False,
+                               edgecolor="#f47230", linewidth=2.5))
+        ax.text(j - 0.42, i - 0.40, mark, ha="left", va="top", fontsize=12,
+                fontweight="bold", color="#f47230")
+
+    ax.set_xticks(range(ncol))
+    ax.set_xticklabels([f"stride = L × {RATIO_LABELS[r]}\n(같은 토큰 {1 / r:.2g}회)" for r in STRIDE_RATIOS],
+                       fontsize=10.5)
+    ax.set_yticks(range(nrow))
+    ax.set_yticklabels([f"max_length {L}" for L in CROSS_MAX_LENGTHS],
+                       fontweight="bold", color=TEXT, fontsize=10.5)
+    ax.set_xlabel("stride 비율 (오른쪽일수록 겹침이 적음)")
+    ax.tick_params(length=0)
+    for side in ax.spines.values():
+        side.set_visible(False)
+    finish_figure(fig)
+    save_figure(fig, path)
+
+
 def main():
     set_korean_font()
     if not LM_TRAIN_PATH.exists():
@@ -160,6 +238,13 @@ def main():
             f"메모리(full)={f['dataset_tensor_MB']:.1f}MB"
         )
 
+    print("\n[교차] max_length × stride 16개 조합 측정 중...")
+    cross_rows = measure_cross(full_text, light_text, tok)
+    for r in cross_rows:
+        if r["train_cell"]:
+            print(f"  {r['train_cell']} {r['max_length']}/{r['stride']}: "
+                  f"샘플(light)={r['light_samples']:,}  step/epoch={r['light_steps_per_epoch']}")
+
     base_full = rows_full[-1]["tokens_processed_per_epoch"]
     for r in rows_full + rows_light:
         base = base_full if r["corpus"] == "full" else rows_light[-1]["tokens_processed_per_epoch"]
@@ -177,6 +262,7 @@ def main():
         "default_stride": L,
         "training_candidates": [L // 2, L // 4],
         "rows": rows_full + rows_light,
+        "cross_rows": cross_rows,
         "not_measured_yet": [
             "Training / Validation Loss (stride별)",
             "train-val loss 격차 = 중복 데이터로 인한 과적합 여부",
@@ -187,6 +273,8 @@ def main():
     save_json(results, REPORT_DIR / "e3_results.json")
     save_csv(rows_full + rows_light, REPORT_DIR / "e3_stride_results.csv")
     plot(rows_full, rows_light, L, REPORT_DIR / "e3_stride.png")
+    save_csv(cross_rows, REPORT_DIR / "e3_cross_results.csv")
+    plot_cross(cross_rows, REPORT_DIR / "e3_cross.png")
 
 
 if __name__ == "__main__":
