@@ -80,20 +80,20 @@ text
 |---|---|---|---|---|
 | E1 vocab_size | 어휘 크기는 무조건 크게 잡는 것이 좋은가? | **1,000** | 300 → 1,000에서 리뷰당 토큰 63.3 → 30.2개 (−52%). 대신 BPE 학습 약 13배, 인코딩 약 9배 | [E1](experiments/e1_report/e1_report.md) |
 | E2 max_length | 초기값은 어떻게 정하는가? | **128** | 분류 리뷰의 99%가 124토큰 이하 → 128이면 99.4%가 잘리지 않음. 256은 +0.6%p에 padding 88% | [E2](experiments/e2_report/e2_report.md) |
-| E3 stride | 샘플끼리 겹치게 둘 것인가? | **= max_length (겹침 없음)** | 겹침으로 늘어난 샘플은 새 데이터가 아니라 같은 토큰 반복 (1/2배 → 2회). stride가 같으면 max_length와 무관하게 step 수가 같음 | [E3](experiments/e3_report/e3_report.md) |
+| E3 stride | 샘플끼리 겹치게 둘 것인가? | **= max_length (겹침 없음)** | 겹침으로 늘어난 샘플은 새 데이터가 아니라 같은 토큰 반복 (1/2배 → 2회). stride가 같으면 max_length와 무관하게 학습 횟수가 같음 | [E3](experiments/e3_report/e3_report.md) |
 
 **2단계 학습 실험 (⏸ 모델 구현 후)**
 
 max_length와 stride를 2×2로 함께 학습한다 (vocab 1,000 고정, Light 텍스트, batch 8).
 
-| 조합 (max_length / stride) | step/epoch | Train loss | Val loss | train-val 격차 | 분류 정확도 |
+| 조합 (max_length / stride) | 1 epoch 학습 횟수 | Train loss | Val loss | train-val 격차 | 분류 정확도 |
 |---|---:|---:|---:|---:|---:|
 | ① 64 / 64 (기준선 = 위 Light) | 160 | | | | |
 | ② 64 / 32 (50% 겹침) | 320 | | | | |
 | ③ 128 / 128 | 80 | | | | |
 | ④ 128 / 64 (50% 겹침) | 160 | | | | |
 
-- 길이 효과는 step 수가 같은 ①과 ④로, 겹침 효과는 같은 행끼리(①↔②, ③↔④) 비교한다.
+- 길이 효과는 학습 횟수가 같은 ①과 ④로, 겹침 효과는 같은 행끼리(①↔②, ③↔④) 비교한다.
 - 이후 실험(E4 embedding_dim, E5 batch_size, E6 epoch, E7 미세 튜닝 범위, E8 생성 설정)도 같은 방식으로 이 절에 추가한다.
 - 한계: 1단계 결론은 데이터 기준 초기값이며, 모델 성능으로는 아직 확인하지 않았다.
 

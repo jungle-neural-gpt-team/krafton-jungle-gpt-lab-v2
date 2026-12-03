@@ -158,7 +158,7 @@ def measure_cross(full_text, light_text, tok) -> list[dict]:
 
 
 def plot_cross(rows, path):
-    """질문: 길이와 겹침을 같이 바꾸면 학습 step은 어떻게 달라질까?"""
+    """질문: 길이와 겹침을 같이 바꾸면 학습 횟수는 어떻게 달라질까?"""
     nrow, ncol = len(CROSS_MAX_LENGTHS), len(STRIDE_RATIOS)
     grid = np.zeros((nrow, ncol))
     samples = np.zeros((nrow, ncol), dtype=int)
@@ -170,8 +170,8 @@ def plot_cross(rows, path):
 
     fig, ax = question_figure(
         figsize=(11, 6.2),
-        title="길이와 겹침을 같이 바꾸면 학습 step은 어떻게 달라질까?",
-        subtitle=(f"데이터: Light 학습 텍스트 (앞 {LIGHT_CHARS:,}자)   |   step: 1 epoch 동안 가중치를 업데이트하는 횟수 (batch {BATCH_SIZE})\n"
+        title="max_length와 stride를 같이 바꾸면 학습 횟수는 어떻게 달라질까?",
+        subtitle=(f"데이터: Light 학습 텍스트 (앞 {LIGHT_CHARS:,}자)   |   칸 위: 1 epoch 동안 가중치를 고치는 횟수 (샘플 {BATCH_SIZE}개씩)   |   칸 아래: 샘플 수\n"
                   "주황 테두리 ①~④: 모델 구현 후 실제로 학습해 볼 4개 조합"),
     )
     ax.imshow(grid, cmap="Blues", norm=LogNorm(vmin=grid.min() * 0.6, vmax=grid.max() * 1.6),
@@ -180,7 +180,7 @@ def plot_cross(rows, path):
     for i in range(nrow):
         for j in range(ncol):
             color = "white" if grid[i, j] > threshold * 1.6 else TEXT
-            ax.text(j, i - 0.08, f"{int(grid[i, j]):,} step", ha="center", va="center",
+            ax.text(j, i - 0.08, f"{int(grid[i, j]):,}회", ha="center", va="center",
                     fontsize=12, fontweight="bold", color=color)
             ax.text(j, i + 0.22, f"샘플 {samples[i, j]:,}개", ha="center", va="center",
                     fontsize=9.5, color=color)
@@ -192,7 +192,7 @@ def plot_cross(rows, path):
                 fontweight="bold", color="#f47230")
 
     ax.set_xticks(range(ncol))
-    ax.set_xticklabels([f"stride = L × {RATIO_LABELS[r]}\n(같은 토큰 {1 / r:.2g}회)" for r in STRIDE_RATIOS],
+    ax.set_xticklabels([f"stride = max_length × {RATIO_LABELS[r]}\n(같은 토큰 {1 / r:.2g}회)" for r in STRIDE_RATIOS],
                        fontsize=10.5)
     ax.set_yticks(range(nrow))
     ax.set_yticklabels([f"max_length {L}" for L in CROSS_MAX_LENGTHS],
