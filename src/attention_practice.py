@@ -40,4 +40,20 @@ def scaled_dot_product_attention(queries, keys, values, mask=None, dropout=None)
     - softmax 축이 마지막 축이 아님             -> 행 합이 1이 아님
     - mask의 True/False를 반대로 사용           -> 미래 weight 테스트 실패
     """
-    raise NotImplementedError("scaled_dot_product_attention을 구현하세요.")
+    # 스케일드에서는 D의 제곱근으로 나눠주기 때문에 미리 D를 구해둡니다.
+    D = queries.size(-1)
+    # Q (T, D) @ K의 transpose (D, T) = (T, T)
+    attn_scores = queries @ keys.transpose(-2, -1)
+    # mask는 부르는 쪽에서 torch.triu(..., diagonal=1)로 만들어 넘겨준다.
+    # True = 가릴 칸(열번호가 행번호보다 큰 미래토큰). masked_fill은 True인 위치를 주어진 값으로 채운다.
+    if mask is not None:
+        attn_scores = attn_scores.masked_fill(mask, float('-inf')) 
+    # attn_weights: score를 sqrt(D)로 나눈 뒤 key 방향(마지막 축)으로 softmax
+    scaled_scores = attn_scores / (D ** 0.5)
+    attn_weights = torch.softmax(scaled_scores, dim=-1)
+    # dropout은 가중치에 적용하고, 그 가중치로 가중합한다. 변환은 dropout 적용 전 attn_weights를 반환한다.
+    weigth_for_sum = attn_weights
+    if dropout is not None:
+        weigth_for_sum = dropout(attn_weights)
+    context_vec = weigth_for_sum @ values
+    return context_vec, attn_weights
