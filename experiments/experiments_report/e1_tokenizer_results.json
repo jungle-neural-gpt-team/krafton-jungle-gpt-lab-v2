@@ -1,0 +1,122 @@
+[
+  {
+    "name": "스모크",
+    "vocab_size": 300,
+    "text_chars": 5000,
+    "review_count": 2000,
+    "vocab_found": 300,
+    "merges": 40,
+    "train_seconds": 0.0253,
+    "encode_seconds": 0.1273,
+    "encode_optimized_seconds": 0.1347,
+    "encode_speedup": 0.9448,
+    "decode_seconds": 0.0178,
+    "encode_matches": true,
+    "decode_matches": true,
+    "total_tokens": 126706,
+    "avg_tokens_per_review": 63.353,
+    "tokens_per_char": 1.768056,
+    "fits_in_context_32": 631,
+    "fits_in_context_64": 1318,
+    "context_coverage": {
+      "32": {
+        "count": 631,
+        "rate_percent": 31.55
+      },
+      "64": {
+        "count": 1318,
+        "rate_percent": 65.9
+      }
+    }
+  },
+  {
+    "name": "짧은 텍스트·큰 어휘 크기",
+    "vocab_size": 1000,
+    "text_chars": 5000,
+    "review_count": 2000,
+    "vocab_found": 1000,
+    "merges": 740,
+    "train_seconds": 0.0616,
+    "encode_seconds": 0.296,
+    "encode_optimized_seconds": 0.2925,
+    "encode_speedup": 1.0119,
+    "decode_seconds": 0.0076,
+    "encode_matches": true,
+    "decode_matches": true,
+    "total_tokens": 66805,
+    "avg_tokens_per_review": 33.4025,
+    "tokens_per_char": 0.932197,
+    "fits_in_context_32": 1279,
+    "fits_in_context_64": 1766,
+    "context_coverage": {
+      "32": {
+        "count": 1279,
+        "rate_percent": 63.95
+      },
+      "64": {
+        "count": 1766,
+        "rate_percent": 88.3
+      }
+    }
+  },
+  {
+    "name": "긴 텍스트·작은 어휘 크기",
+    "vocab_size": 300,
+    "text_chars": 100000,
+    "review_count": 2000,
+    "vocab_found": 300,
+    "merges": 40,
+    "train_seconds": 0.5717,
+    "encode_seconds": 0.1354,
+    "encode_optimized_seconds": 0.1296,
+    "encode_speedup": 1.0445,
+    "decode_seconds": 0.0128,
+    "encode_matches": true,
+    "decode_matches": true,
+    "total_tokens": 126600,
+    "avg_tokens_per_review": 63.3,
+    "tokens_per_char": 1.766577,
+    "fits_in_context_32": 636,
+    "fits_in_context_64": 1323,
+    "context_coverage": {
+      "32": {
+        "count": 636,
+        "rate_percent": 31.8
+      },
+      "64": {
+        "count": 1323,
+        "rate_percent": 66.15
+      }
+    }
+  },
+  {
+    "name": "라이트",
+    "vocab_size": 1000,
+    "text_chars": 100000,
+    "review_count": 2000,
+    "vocab_found": 1000,
+    "merges": 740,
+    "train_seconds": 1.2288,
+    "encode_seconds": 0.3138,
+    "encode_optimized_seconds": 0.297,
+    "encode_speedup": 1.0564,
+    "decode_seconds": 0.007,
+    "encode_matches": true,
+    "decode_matches": true,
+    "total_tokens": 60388,
+    "avg_tokens_per_review": 30.194,
+    "tokens_per_char": 0.842655,
+    "fits_in_context_32": 1387,
+    "fits_in_context_64": 1794,
+    "context_coverage": {
+      "32": {
+        "count": 1387,
+        "rate_percent": 69.35
+      },
+      "64": {
+        "count": 1794,
+        "rate_percent": 89.7
+      }
+    }
+  }
+]
