@@ -1,0 +1,5 @@
+﻿max_length,val_coverage,val_reviews_fit,val_truncated_reviews,val_truncated_token_ratio,val_avg_tokens_cut_when_truncated,val_padding_ratio,train_coverage,train_truncated_token_ratio,light_samples,light_steps_per_epoch,light_tail_tokens_dropped,full_samples,full_steps_per_epoch,full_tail_tokens_dropped,full_dataset_build_seconds,full_dataset_tensor_MB
+32,0.70039,8404,3595,0.28187,28.07,0.33037,0.70301,0.27353,2565,320,26,35601,4450,27,0.3756,17.383
+64,0.90316,10837,1162,0.10105,31.14,0.58088,0.90561,0.09489,1282,160,58,17800,2225,59,0.3794,17.383
+128,0.99442,11932,67,0.00212,11.33,0.76738,0.99561,0.00142,641,80,58,8900,1112,59,0.285,17.383
+256,1.0,11999,0,0.0,0.0,0.88344,0.99999,4e-05,320,40,186,4450,556,59,0.2666,17.383

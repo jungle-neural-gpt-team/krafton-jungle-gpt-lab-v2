@@ -20,6 +20,7 @@
 ## 실험
 
 - E1 규모: Smoke(vocab 300, context 32)와 Light(vocab 1000, context 64) 비교
-- E2 학습 길이: epoch 수만 바꿔 train·val loss 비교
-- E3 미세 튜닝 범위: 마지막 Block+norm+head만 학습 vs 전체 학습
-- E4 생성 설정: temperature·top-k에 따라 생성 문장 비교
+- E2~E5 추가함 (`max_length`, `stride` , `embedding_dim` , `batch_size` )
+- E6 학습 길이: epoch 수만 바꿔 train·val loss 비교
+- E7 미세 튜닝 범위: 마지막 Block+norm+head만 학습 vs 전체 학습
+- E8 생성 설정: temperature·top-k에 따라 생성 문장 비교
