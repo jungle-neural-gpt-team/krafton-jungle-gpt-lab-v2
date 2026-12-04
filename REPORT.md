@@ -103,7 +103,7 @@ max_length와 stride를 2×2로 함께 학습한다 (vocab 1,000 고정, Light �
 
 | PR | 작성자 | 실험 | 환경 |
 |---|---|---|---|
-| #6·#11 | jye-1123 | E1 토큰화, Day 3 stride(정답 위치 기준) | Windows CPU Docker |
+| #6·#11 | 지영은 | E1 토큰화, Day 3 stride(정답 위치 기준) | Windows CPU Docker |
 | #7 | 김소망 | E1, max_length·stride·emb_dim·batch_size (E5~E8) | Windows CPU |
 | #8 | 김은기 | E1 vocab, E2 max_length, E3 stride + 교차 측정 | macOS / Linux CPU |
 
