@@ -474,6 +474,57 @@ softmax가 해야 하는 일을 만족하는 가장 간단한 방법이라서다
 - 어느 경우든 √D로 나누니까 몰빵은 자동으로 해결된다. 헤드 수는 몰빵이 아니라 성능을 보고 정하는 값이다 (많으면 관점이 많지만 헤드당 D가 작고, 적으면 그 반대). 참고: GPT-2 small은 C 768, 헤드 12, D 64.
 - 지금은 `src/configs.py`에 정해진 값(LIGHT 헤드 4)을 그대로 쓰면 된다.
 
+### 손노트 정리: 행렬 모양 따라가기 (순전파 → 역전파)
+
+```mermaid
+flowchart TD
+    X["입력 X<br/>T × C<br/>C = emb_dim = d_in"]
+    X -->|"× W_q (C × D)"| Q["Q = X · W_q<br/>T × D"]
+    X -->|"× W_k (C × D)"| K["K = X · W_k<br/>T × D"]
+    X -->|"× W_v (C × D)"| V["V = X · W_v<br/>T × D"]
+    K --> KT["Kᵀ (전치)<br/>D × T"]
+    Q --> S["① 점수 표 = Q · Kᵀ<br/>(T × D)(D × T) = T × T"]
+    KT --> S
+    S --> MK["마스킹<br/>미래 칸 True → −∞"]
+    MK --> SC["스케일링<br/>÷ sqrt(D)"]
+    SC --> SM["softmax (행마다)<br/>각 칸 e^ ÷ 그 행 e^ 합"]
+    SM --> P["② 가중치 표<br/>T × T, 행마다 합 1"]
+    P --> Z["③ 문맥 벡터 = 가중치 표 × V<br/>(T × T)(T × D) = T × D"]
+    V --> Z
+    Z --> L["… → 손실"]
+    L -.->|"역전파<br/>(자동 미분)"| U["W_q, W_k, W_v의 숫자가 바뀜<br/>새 W = W − 학습률 × 기울기"]
+
+    classDef vec fill:#EEEDFE,stroke:#534AB7,color:#3C3489
+    classDef tbl fill:#E1F5EE,stroke:#0F6E56,color:#085041
+    classDef op fill:#F1EFE8,stroke:#5F5E5A,color:#444441
+    classDef mask fill:#FAECE7,stroke:#993C1D,color:#712B13,stroke-dasharray:4 3
+    classDef upd fill:#FDF3D7,stroke:#9A6B00,color:#5C4000
+    class X,Q,K,V,KT,Z vec
+    class S,P tbl
+    class SC,SM,L op
+    class MK mask
+    class U upd
+```
+
+**행렬곱에서 맞물려 사라지는 차원** (앞 행렬의 열 = 뒤 행렬의 행이어야 곱할 수 있고, 그 차원이 사라진다)
+
+| 계산 | 모양 | 사라지는 차원 | 뜻 |
+|---|---|---|---|
+| Q, K, V = X · W | (T × C)(C × D) = T × D | **C** | 투영 = 토큰마다 새 벡터 만들기 (D = C ÷ 헤드 수) |
+| ① 점수 표 = Q · Kᵀ | (T × D)(D × T) = T × T | **D** | 칸 (i, j) = q_i · k_j (점곱 = 내적) |
+| ③ 문맥 벡터 = 가중치 표 · V | (T × T)(T × D) = T × D | **T** | 가중치 비율로 V를 가중합 |
+
+**softmax 한 행** (점수 s₁ … sₙ)
+```
+각 칸 e^:   e^{s₁}, e^{s₂}, …, e^{sₙ}
+행의 합:    S = e^{s₁} + e^{s₂} + … + e^{sₙ}
+각 칸 비율: e^{sᵢ} ÷ S        → 행마다 합 1
+```
+- 마스킹한 칸은 −∞ → e^{−∞} = 0 → 비율 0 (미래 토큰을 안 봄).
+- 스케일링을 안 하면 점수가 √D 크기로 퍼져 e^ 차이가 폭발 → 한 칸 ≈ 1 (몰빵).
+
+**역전파:** 손실에서 거꾸로 자동 미분해 W_q, W_k, W_v 세 행렬의 기울기를 구하고 `새 W = W − 학습률 × 기울기`로 숫자를 고친다. W_q, W_k로 가는 기울기는 softmax를 거꾸로 지나므로, 몰빵 행이면 거의 0이 되어 안 고쳐진다 → 자세한 건 [E4 보고서](../experiments/e4_report/e4_report.md).
+
 ---
 
 > 복습 퀴즈 (처음 답 vs 정정한 답): [study_log_day4_quiz.md](study_log_day4_quiz.md)
