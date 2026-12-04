@@ -33,16 +33,30 @@ def qk_stats(m, x):
         return sq, sk, cos[..., vis].std().item()
 
 
+def row_peaks(m, x):
+    """줄(토큰)마다 1등 비율. 앞쪽 64개 토큰은 볼 토큰이 적어 저절로 높으므로 뒤쪽 절반만 (몰빵 지표와 같은 범위)"""
+    with torch.no_grad():
+        e = m.tok(x) + m.pos(torch.arange(x.shape[1]))
+        q, k, _ = m.attn.qkv(e).split(C, dim=-1)
+        D = C // H; t = x.shape[1]
+        qh = q.view(*q.shape[:2], H, D).transpose(1, 2)
+        kh = k.view(*k.shape[:2], H, D).transpose(1, 2)
+        s = (qh @ kh.transpose(-2, -1)) / math.sqrt(D)
+        w = torch.softmax(s.masked_fill(m.attn.mask[:t, :t], float("-inf")), dim=-1)
+        return w[..., t // 2:, :].max(-1).values.flatten()
+
+
 def run(lr, train_dl, val_batches):
     torch.manual_seed(0)
     m = TinyLM(H, True)
     opt = torch.optim.AdamW(m.parameters(), lr=lr, weight_decay=LIGHT_TRAIN["weight_decay"])
-    log, n = [], 0
+    log, n, recent = [], 0, []
     for _ in range(base.EPOCHS):
         for x, y in train_dl:
             m.train()
             loss = loss_of(m, x, y)
             opt.zero_grad(); loss.backward(); opt.step(); n += 1
+            recent = (recent + [loss.item()])[-base.EVAL_EVERY:]
             if n % base.EVAL_EVERY == 0 or n == 1:
                 m.eval()
                 with torch.no_grad():
@@ -50,7 +64,10 @@ def run(lr, train_dl, val_batches):
                     _ = m(val_batches[0][0])
                     std_h, peak = m.attn.last
                 sq, sk, cs = qk_stats(m, val_batches[0][0])
-                log.append({"batches": n, "val": vl, "score_std": std_h.mean().item(), "peak": peak.item(),
+                rows = row_peaks(m, val_batches[0][0])
+                log.append({"batches": n, "train": sum(recent) / len(recent), "val": vl,
+                            "rows_over_0.9": (rows > 0.9).float().mean().item(),
+                            "rows_over_0.98": (rows > 0.98).float().mean().item(), "score_std": std_h.mean().item(), "peak": peak.item(),
                             "sigma_q": sq, "sigma_k": sk, "cos_std": cs})
     return log
 
@@ -71,4 +88,5 @@ if __name__ == "__main__":
               f"peak {a['peak']:.2f}->{b['peak']:.2f} | sq*sk {a['sigma_q']*a['sigma_k']:.2f}->{b['sigma_q']*b['sigma_k']:.2f}", flush=True)
     out = Path(__file__).resolve().parent / "e4_report"
     out.mkdir(exist_ok=True)
-    json.dump(res, open(out / "e4_1_lr_sweep_results.json", "w"))
+    name = "e4_1_lr_sweep_results.json" if len(sys.argv) < 2 else f"e4_1_lr_sweep_{sys.argv[1]}.json"
+    json.dump(res, open(out / name, "w"))
