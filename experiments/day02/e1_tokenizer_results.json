@@ -1,0 +1,81 @@
+{
+  "reviews": 2000,
+  "conditions": {
+    "Smoke": {
+      "train_chars": 5000,
+      "target_vocab": 300,
+      "actual_vocab": 300,
+      "merges": 40,
+      "train_seconds": 0.308,
+      "reference_match": true,
+      "mean_tokens": 63.353,
+      "max_tokens": 277,
+      "fits_context": {
+        "32": 631,
+        "64": 1318
+      }
+    },
+    "Short text, large vocab": {
+      "train_chars": 5000,
+      "target_vocab": 1000,
+      "actual_vocab": 1000,
+      "merges": 740,
+      "train_seconds": 1.757,
+      "mean_tokens": 33.403,
+      "max_tokens": 164,
+      "fits_context": {
+        "32": 1279,
+        "64": 1766
+      }
+    },
+    "Long text, small vocab": {
+      "train_chars": 100000,
+      "target_vocab": 300,
+      "actual_vocab": 300,
+      "merges": 40,
+      "train_seconds": 2.285,
+      "mean_tokens": 63.3,
+      "max_tokens": 274,
+      "fits_context": {
+        "32": 636,
+        "64": 1323
+      }
+    },
+    "Light": {
+      "train_chars": 100000,
+      "target_vocab": 1000,
+      "actual_vocab": 1000,
+      "merges": 740,
+      "train_seconds": 25.398,
+      "reference_match": true,
+      "mean_tokens": 30.194,
+      "max_tokens": 144,
+      "fits_context": {
+        "32": 1387,
+        "64": 1794
+      }
+    }
+  },
+  "paired": {
+    "light_shorter": 1988,
+    "equal_length": 12,
+    "light_longer": 0
+  },
+  "examples": [
+    {
+      "review_number": 1,
+      "smoke_tokens": 38,
+      "light_tokens": 19
+    },
+    {
+      "review_number": 2,
+      "smoke_tokens": 179,
+      "light_tokens": 90
+    },
+    {
+      "review_number": 3,
+      "smoke_tokens": 44,
+      "light_tokens": 23
+    }
+  ]
+}

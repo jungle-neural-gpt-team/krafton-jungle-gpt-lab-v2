@@ -29,7 +29,11 @@ def get_pair_counts(ids: list[int]) -> dict[tuple[int, int], int]:
 
     힌트: zip(ids, ids[1:])를 쓰면 인접 쌍을 순회할 수 있습니다.
     """
-    raise NotImplementedError("get_pair_counts를 구현하세요.")
+    # test: python -c "from src.bpe import get_pair_counts; ids = [8, 8, 8, 9]; print('이웃 쌍:', list(zip(ids, ids[1:]))); print('집계:', get_pair_counts(ids))"
+    counts = {}
+    for pair in zip(ids, ids[1:]):  # 한 칸씩 이동하며 겹치는 이웃 쌍도 센다.
+        counts[pair] = counts.get(pair, 0) + 1  # 처음 나온 쌍은 0부터 누적한다.
+    return counts
 
 
 def merge_pair(ids: list[int], pair: tuple[int, int], new_id: int) -> list[int]:
@@ -45,7 +49,17 @@ def merge_pair(ids: list[int], pair: tuple[int, int], new_id: int) -> list[int]:
     - 왼쪽부터 훑으면서 매칭되면 두 칸을 건너뜁니다. 겹쳐서 치환하면 안 됩니다.
     - 입력 리스트를 제자리에서 수정하지 말고 새 리스트를 반환하세요.
     """
-    raise NotImplementedError("merge_pair를 구현하세요.")
+    #test: python -c "from src.bpe import merge_pair; ids = [7, 8, 8, 9]; result = merge_pair(ids, (8, 8), 99); print('원본:', ids); print('병합:', result)"
+    merged = []
+    index = 0
+    while index < len(ids):
+        if index + 1 < len(ids) and (ids[index], ids[index + 1]) == pair:
+            merged.append(new_id)
+            index += 2  # 이미 병합한 두 토큰은 다시 사용하지 않는다.
+        else:
+            merged.append(ids[index])  # 일치하지 않거나 마지막에 혼자 남은 토큰은 보존한다.
+            index += 1
+    return merged
 
 
 class BPETokenizer:
@@ -96,7 +110,21 @@ class BPETokenizer:
         self._init_special_tokens()
         ids = [b + BYTE_OFFSET for b in corpus.encode("utf-8")]
         while len(self.id_to_token) < self.vocab_size:
-            raise NotImplementedError("BPETokenizer.train의 병합 루프를 구현하세요.")
+            counts = get_pair_counts(ids)  # 직전 병합으로 이웃 관계가 바뀌므로 다시 센다.
+            if not counts:
+                break
+
+            pair = max(counts, key=lambda p: (counts[p], -p[0], -p[1]))  # 동률이면 ID가 작은 쌍을 고른다.
+            if counts[pair] < 2:
+                break
+
+            left_id, right_id = pair
+            new_id = len(self.id_to_token)  # 첫 병합 ID는 특수 토큰과 바이트 토큰 뒤의 260이다.
+            token_bytes = self.id_to_token[left_id] + self.id_to_token[right_id]
+            self.id_to_token[new_id] = token_bytes
+            self.token_to_id[token_bytes] = new_id
+            self.merges.append(pair)  # encode가 같은 순서로 병합을 재현할 수 있게 기록한다.
+            ids = merge_pair(ids, pair, new_id)
         return self
 
     def save(self, path):
