@@ -20,7 +20,7 @@ SMOKE_CONFIG = {
 
 LIGHT_CONFIG = {
     "vocab_size": 1000,
-    "context_length": 64,
+    "context_length": 128,
     "emb_dim": 128,
     "n_heads": 4,
     "n_layers": 2,
