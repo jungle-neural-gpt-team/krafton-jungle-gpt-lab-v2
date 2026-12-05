@@ -51,7 +51,8 @@ def scaled_dot_product_attention(queries, keys, values, mask=None, dropout=None)
     # attn_weights: score를 sqrt(D)로 나눈 뒤 key 방향(마지막 축)으로 softmax
     scaled_scores = attn_scores / (D ** 0.5)
     attn_weights = torch.softmax(scaled_scores, dim=-1)
-    # dropout은 가중치에 적용하고, 그 가중치로 가중합한다. 변환은 dropout 적용 전 attn_weights를 반환한다.
+    # dropout은 부르는 쪽에서 nn.Dropout으로 만들어서 넘겨준다. None이면 dropout을 적용하지 않는다.
+    # dropout은 가중치에 적용하고, 그 가중치로 가중합한다. 반환은 dropout 적용 전 attn_weights를 반환한다.
     weigth_for_sum = attn_weights
     if dropout is not None:
         weigth_for_sum = dropout(attn_weights)
