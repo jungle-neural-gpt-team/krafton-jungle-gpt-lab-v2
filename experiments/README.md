@@ -8,6 +8,7 @@
 |---|---|---|
 | Day 2 | [E1 토크나이저 비교](day02/e1_tokenizer_report.md) | `python -m experiments.day02.e1_tokenizer` |
 | Day 3 | [Dataset의 stride와 임베딩 차원](day03/day3_stride_report.md) | `python -m experiments.day03.day3_stride` |
+| Day 5 | [같은 토큰 자리의 헤드별 어텐션](day05/head_attention_report.md) | `python -m experiments.day05.head_attention` |
 
 ## 다음 단계의 실험 계획
 

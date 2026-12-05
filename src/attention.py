@@ -35,7 +35,7 @@ class MultiHeadAttention(nn.Module):
 
     def forward(self, x, causal_mask=True, return_attention_weights=False):
         """
-        TODO (약 8줄): head를 나누고, Day 4 함수로 attention을 계산한 뒤, head를 다시 합칩니다.
+        head를 나누고, Day 4 함수로 attention을 계산한 뒤, head의 출력을 합칩니다.
 
             B, T, d_in = x.shape
             H, D = self.num_heads, self.head_dim          # self.d_out == H * D
@@ -63,4 +63,24 @@ class MultiHeadAttention(nn.Module):
         - 결합할 때 축을 바꾼 뒤 바로 view              -> RuntimeError (memory layout 문제)
         - self.dropout을 넘기지 않음                   -> attention dropout 테스트 실패
         """
-        raise NotImplementedError("MultiHeadAttention.forward를 구현하세요.")
+        batch_size, num_tokens, _ = x.shape
+        head_shape = (batch_size, num_tokens, self.num_heads, self.head_dim)
+
+        # 토큰 자리는 유지하고, 각 토큰의 feature만 나눈 뒤 head 축을 앞으로 옮깁니다.
+        queries = self.W_query(x).reshape(head_shape).transpose(1, 2)
+        keys = self.W_key(x).reshape(head_shape).transpose(1, 2)
+        values = self.W_value(x).reshape(head_shape).transpose(1, 2)
+
+        mask = self.mask[:num_tokens, :num_tokens].bool() if causal_mask else None
+        context_vec, attn_weights = scaled_dot_product_attention(
+            queries, keys, values, mask=mask, dropout=self.dropout
+        )
+
+        # 같은 토큰 자리의 문맥 벡터를 이어 붙이고, out_proj로 head 간 정보를 섞습니다.
+        context_vec = context_vec.transpose(1, 2).reshape(
+            batch_size, num_tokens, self.d_out
+        )
+        context_vec = self.out_proj(context_vec)
+        if return_attention_weights:
+            return context_vec, attn_weights
+        return context_vec
