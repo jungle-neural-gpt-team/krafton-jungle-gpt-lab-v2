@@ -7,12 +7,14 @@ Day 4에서는 multi-head reshape 없이, head 하나에서 attention 계산 자
 queries, keys, values는 이미 W_query, W_key, W_value를 거친 값이라고 가정합니다.
 Day 5의 MultiHeadAttention.forward는 head를 나눈 뒤 이 함수를 그대로 호출합니다.
 """
+import math
+
 import torch
 
 
 def scaled_dot_product_attention(queries, keys, values, mask=None, dropout=None):
     """
-    TODO (약 6줄): scaled dot-product attention을 계산합니다.
+    Scaled dot-product attention을 계산합니다.
 
     입력:
         queries, keys, values  (..., T, D)
@@ -21,6 +23,7 @@ def scaled_dot_product_attention(queries, keys, values, mask=None, dropout=None)
             마지막 두 축(T, D)만 사용하세요.
         mask     bool tensor (T, T) 또는 None. True인 칸이 가릴 위치입니다.
                  causal attention에서는 대각선 위쪽(미래 위치)이 True입니다.
+                 각 행에 볼 수 있는 위치가 하나 이상 있어야 합니다.
         dropout  nn.Dropout 또는 None
 
     반환: (context_vec, attn_weights)
@@ -40,4 +43,20 @@ def scaled_dot_product_attention(queries, keys, values, mask=None, dropout=None)
     - softmax 축이 마지막 축이 아님             -> 행 합이 1이 아님
     - mask의 True/False를 반대로 사용           -> 미래 weight 테스트 실패
     """
-    raise NotImplementedError("scaled_dot_product_attention을 구현하세요.")
+    # 셀프 어텐션의 점수표에서 행은 현재 Query, 열은 참고할 Key의 위치입니다.
+    attn_scores = queries @ keys.transpose(-2, -1)
+    if mask is not None:
+        # 인과 마스크는 미래의 점수만 가려 softmax 뒤의 가중치를 0으로 만듭니다.
+        attn_scores = attn_scores.masked_fill(mask, -torch.inf)
+
+    # 내적을 스케일링한 뒤, 각 Query가 참고할 Key들 사이에 가중치를 배분합니다.
+    attn_weights = torch.softmax(attn_scores / math.sqrt(keys.size(-1)), dim=-1)
+
+    context_weights = attn_weights
+    if dropout is not None:
+        # 제자리 연산을 쓰는 dropout도 반환할 원래 가중치는 보존해야 합니다.
+        dropout_input = attn_weights.clone() if dropout.inplace else attn_weights
+        context_weights = dropout(dropout_input)
+
+    context_vec = context_weights @ values
+    return context_vec, attn_weights
