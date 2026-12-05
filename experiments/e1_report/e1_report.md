@@ -84,7 +84,7 @@ python -m experiments.e1_summary_plot   # 결과 JSON으로 얻는 것·내는 �
 | 인코딩 개선 (최종) | 연결 리스트 기반 국소 병합 | — | 0.30초 |
 
 - 최종 구현은 학습 약 **21배**, 인코딩 약 **23배** 빨라졌다.
-- **코드 위치** — 최적화는 과제 범위 밖이라 PR에서는 제외하고 `eungi-bpe-fast` 브랜치에 보관했다(`src/bpe_fast.py`, 동일성 테스트 `tests/test_bpe_fast.py`). 이 브랜치의 코드는 과제 버전 `src/bpe.py`만 사용한다.
+- **코드 위치** — 최적화는 과제 범위 밖이라 과제 코드(`src/`)와 분리해 `optimized/` 폴더에 두었다(`optimized/bpe_fast.py`, 동일성 테스트 `optimized/test_bpe_fast.py`). 과제 코드는 `src/bpe.py`만 사용한다.
 - Heap은 어휘 300처럼 병합이 적은 조건에서는 오히려 조금 느렸다(관리 비용). 모든 조건에서 이득인 것은 아니다.
 - 이 표는 최적화 과정에서 따로 측정한 벤치마크 값이다. 3절의 시간은 과제 버전으로 다시 실행한 값(`e1_tokenizer_results.json`)이라, 같은 기존 구현이라도 숫자가 조금 다르다(Light 학습 24.08초 vs 26.84초).
 
@@ -98,6 +98,6 @@ python -m experiments.e1_summary_plot   # 결과 JSON으로 얻는 것·내는 �
 
 - Day 2 BPE 테스트 **17개** 통과 (`src/bpe.py`, 과제 버전).
 - 네 조건 모두 디코딩 결과가 원문과 같았다.
-- 최적화 버전과 과제 버전의 결과가 같은지는 `eungi-bpe-fast` 브랜치의 `tests/test_bpe_fast.py`에서 확인했다(병합 순서·토큰 ID 일치, 제공된 Smoke·Light vocabulary와도 일치).
+- 최적화 버전과 과제 버전의 결과가 같은지는 `optimized/test_bpe_fast.py`에서 확인했다(병합 순서·토큰 ID 일치, 제공된 Smoke·Light vocabulary와도 일치).
 - **참고 자료** — [측정값 JSON](e1_tokenizer_results.json) · [데이터 구성 JSON](e1_data_info.json) · [실험 스크립트](../e1_tokenizer.py) · [요약 그림 스크립트](../e1_summary_plot.py)
 - 상세 그림 `e1_tokenizer.png`, `e1_context_coverage.png`는 과제 버전 재실행 결과다. `e1_optimization_comparison.png`는 최적화 과정에서 만든 이전 그림으로, 지금 스크립트는 다시 만들지 않는다.
