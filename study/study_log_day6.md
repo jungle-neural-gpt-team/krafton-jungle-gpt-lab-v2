@@ -8,28 +8,20 @@
 %%{init: {"themeVariables": {"fontSize": "16px"}, "flowchart": {"htmlLabels": true, "wrappingWidth": 320, "nodeSpacing": 34, "rankSpacing": 42, "padding": 32}}}%%
 flowchart TB
     TXT["입력 텍스트"] --> TOK["텍스트 토큰화<br/>Tokenizer → 토큰 ID"] --> IDS["토큰 ID I<br/>(B,T)"]
-    IDS --> TE["토큰 임베딩 조회<br/>E_tok[I] · 표 (V,C)"]
-    POS["위치 임베딩 조회<br/>표 (context_length,C)<br/>E_pos[0:T] → (T,C)"] --> ADD_E["토큰 + 위치 임베딩<br/>X = E_tok[I] + E_pos<br/>(B,T,C)"]
-    TE --> ADD_E --> DE["임베딩 Dropout<br/>(B,T,C)"]
+    IDS --> TE["토큰 임베딩층<br/>E_tok[I] · 표 (V,C)<br/>출력 (B,T,C)"]
+    POS["위치 임베딩층<br/>E_pos[0:T]<br/>표 (context_length,C)<br/>조회 결과 (T,C)"] --> ADD_E["임베딩 더하기<br/>X = E_tok[I] + E_pos<br/>(B,T,C)"]
+    TE --> ADD_E --> DE["Dropout<br/>(B,T,C)"]
 
     subgraph STACK["TransformerBlock × N · 아래 단계 묶음이 블록 하나 · 입출력 (B,T,C)"]
       direction TB
       X["블록 입력 x<br/>(B,T,C)"] --> LN1["층 정규화 1<br/>u = LN₁(x)<br/>(B,T,C)"]
-      LN1 --> QKV["헤드별 선형층<br/>Q=uW_Qᵀ, K=uW_Kᵀ<br/>V=uW_Vᵀ · d=C/H<br/>(B,H,T,d)"]
-      QKV --> SCORE["마스크드 점수<br/>S = QKᵀ / sqrt(d) + M<br/>(B,H,T,T)"]
-      SCORE --> AT["softmax<br/>A = softmax(S)<br/>(B,H,T,T)"]
-      AT --> ADROP["어텐션 Dropout<br/>A′: (B,H,T,T)"]
-      ADROP --> AV["가중합<br/>Z=A′V<br/>(B,H,T,d)"]
-      AV --> CAT["헤드 결과 이어 붙이기<br/>Concat(Z₁,…,Z_H)<br/>(B,T,C)"]
-      CAT --> WO["out_proj<br/>m = Concat(Z) @ W_Oᵀ<br/>+ b_O<br/>(B,T,C)"]
-      WO --> DA["Dropout · 어텐션 출력<br/>(B,T,C)"] --> ADD1(("+"))
+      LN1 --> MHA["마스크드 멀티헤드 어텐션<br/>Q=uW_Qᵀ, K=uW_Kᵀ, V=uW_Vᵀ<br/>A=softmax(QKᵀ/sqrt(d)+M)<br/>Z=Dropout(A)V<br/>m=Concat(Z)W_Oᵀ+b_O<br/>(B,T,C)"]
+      MHA --> DA["Dropout · 어텐션 출력<br/>(B,T,C)"] --> ADD1(("+"))
       X -. "숏컷: x를 그대로 전달" .-> ADD1
       ADD1 --> H["숏컷 덧셈 결과 h<br/>h = x + Dropout(m)<br/>(B,T,C)"]
       H --> LN2["층 정규화 2<br/>v = LN₂(h)<br/>(B,T,C)"]
-      LN2 --> W1["FFN Linear 1<br/>z₁=vW₁ᵀ+b₁<br/>C→4C · (B,T,4C)"]
-      W1 --> GELU["GELU(z₁)<br/>(B,T,4C)"]
-      GELU --> W2["FFN Linear 2<br/>f=GELU(z₁)W₂ᵀ+b₂<br/>4C→C · (B,T,C)"]
-      W2 --> DF["Dropout · FFN 출력<br/>(B,T,C)"] --> ADD2(("+"))
+      LN2 --> FFN["피드 포워드<br/>z₁=vW₁ᵀ+b₁ · C→4C<br/>GELU(z₁) · (B,T,4C)<br/>f=GELU(z₁)W₂ᵀ+b₂ · 4C→C<br/>(B,T,C)"]
+      FFN --> DF["Dropout · FFN 출력<br/>(B,T,C)"] --> ADD2(("+"))
       H -. "숏컷: h를 그대로 전달" .-> ADD2
       ADD2 --> Y["숏컷 덧셈 결과 y<br/>y = h + Dropout(f)<br/>(B,T,C)"]
     end
@@ -47,8 +39,8 @@ flowchart TB
     classDef default fill:#F1EFE8,stroke:#5F5E5A,color:#444441,padding:32px,font-size:16px
     class IDS,LOG data
     class LN1,LN2,FLN norm
-    class QKV,SCORE,AT,ADROP,AV,CAT,WO,DA att
-    class W1,GELU,W2,DF ffn
+    class MHA,DA att
+    class FFN,DF ffn
     class ADD1,ADD2,H,Y residual
 ```
 
