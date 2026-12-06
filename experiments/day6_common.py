@@ -166,6 +166,24 @@ def train(model, train_loader, val_loader, steps, lr=LIGHT_TRAIN["learning_rate"
     return hist
 
 
+@torch.no_grad()
+def attn_peak(model, xb, t_min=32):
+    """블록마다 '어텐션 가중치 중 가장 큰 값'의 평균.
+    위치 t_min 이상의 토큰만 본다 (앞쪽 토큰은 볼 수 있는 토큰이 적어서 원래 값이 크다).
+    토큰 33개 이상을 고르게 보면 약 0.03, 한 토큰에만 몰리면 1에 가깝다."""
+    model.eval()
+    B, T = xb.shape
+    x = model.drop_emb(model.tok_emb(xb) + model.pos_emb(torch.arange(T)))
+    out = []
+    for blk in model.blocks:
+        inp = x if blk.ln == "post" else blk.norm1(x)
+        _, w = blk.att(inp, return_attention_weights=True)       # (B, H, T, T)
+        out.append(w[:, :, t_min:, :].max(dim=-1).values.mean().item())
+        x = blk(x)
+    model.train()
+    return out
+
+
 def smooth(v, k=20):
     out, s = [], 0.0
     for i, a in enumerate(v):
@@ -174,3 +192,18 @@ def smooth(v, k=20):
             s -= v[i - k]
         out.append(s / min(i + 1, k))
     return out
+
+
+def setup_plot():
+    """한글 폰트 설정 후 pyplot을 돌려준다. 그래프는 한 장에 한 가지만 그린다."""
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    plt.rcParams["font.family"] = "Malgun Gothic"
+    plt.rcParams["axes.unicode_minus"] = False
+    return plt
+
+
+def save(fig, name):
+    fig.tight_layout()
+    fig.savefig(name, dpi=120)
+    print("saved", name, flush=True)
