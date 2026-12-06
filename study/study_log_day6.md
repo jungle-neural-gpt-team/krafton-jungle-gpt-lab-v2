@@ -22,6 +22,74 @@ flowchart LR
     class B blk
 ```
 
+### 텍스트 토큰화부터 출력층까지: shape와 수식
+
+기호: `B`=배치 안 시퀀스 수, `T`=시퀀스 하나의 토큰 위치 수, `C`=위치마다 표현 숫자 수, `V`=어휘사전 토큰 종류 수, `H`=헤드 수, `d=C/H`.
+
+```text
+텍스트
+  │ tokenizer: 텍스트를 토큰 ID로 바꿈
+  ▼
+token IDs I                                      (B, T)
+  │ 토큰 임베딩 E_tok[I]                         (B, T, C)
+  │ 위치 임베딩 E_pos[0:T]                       (T, C) ── broadcast across B
+  └────────────── 더하기: X = E_tok[I] + E_pos     (B, T, C)
+                               │ Dropout
+                               ▼
+                 ┌──── TransformerBlock × N ──────────────────────────┐
+                 │ 입력 x                                    (B,T,C)  │
+                 │   ├─ LN₁(x)                                (B,T,C)  │
+                 │   ├─ Q,K,V → masked self-attention          (B,T,C)  │
+                 │   ├─ dropout(attention output)               (B,T,C)  │
+                 │   └─ h = x + dropout(MHA(LN₁(x)))            (B,T,C)  │
+                 │        ├─ LN₂(h)                             (B,T,C)  │
+                 │        ├─ FFN: C → 4C → GELU → C             (B,T,C)  │
+                 │        ├─ dropout(FFN output)                 (B,T,C)  │
+                 │        └─ y = h + dropout(FFN(LN₂(h)))        (B,T,C)  │
+                 └───────────────────────────────────────────────────────┘
+                               │
+                               ▼
+                 final LayerNorm                  (B, T, C)
+                               │ Linear(C → V)
+                               ▼
+                 logits: 다음 토큰 후보 점수          (B, T, V)
+                               │ 선택적으로 softmax over V
+                               ▼
+                 다음 토큰 후보별 확률              (B, T, V)
+```
+
+#### 블록 안의 수식
+
+한 헤드에서 `d=C/H`라면, 위치 축에 대해 다음 계산을 한다. `M`은 미래 위치를 가리는 causal mask다.
+
+```text
+Q = X W_Q,  K = X W_K,  V = X W_V              각 헤드의 마지막 폭 d
+A = softmax((Q Kᵀ)/√d + M, dim=마지막 위치 축)  (B, H, T, T)
+head = A V                                      (B, H, T, d)
+MHA(X) = Concat(head₁,...,head_H) W_O           (B, T, C)
+```
+
+`Concat`은 헤드 결과를 feature 축으로 이어 붙인다. 그 뒤 `W_O`가 헤드의 숫자들을 선형 결합한다. PyTorch `Linear(C,C)`의 저장 weight 모양은 `(C,C)`이고, 각 위치에서 입력 벡터와 행렬곱해 폭 `C`의 출력을 낸다.
+
+FFN은 한 위치 벡터에 대해 다음처럼 계산하고, 같은 가중치를 모든 `(b,t)` 위치에 적용한다.
+
+```text
+z₁ = LN₂(h) W₁ᵀ + b₁                         (B, T, 4C)
+a  = GELU(z₁)                                  (B, T, 4C)
+f  = a W₂ᵀ + b₂                                (B, T, C)
+y  = h + Dropout(f)                            (B, T, C)
+```
+
+PyTorch `nn.Linear`는 내부적으로 `input @ weight.T + bias`를 계산한다. 따라서 두 Linear는 각각 `C→4C`, `4C→C`이며, GELU는 중간 `4C` 칸 각각에 적용된다.
+
+#### 마지막 출력층과 어텐션의 softmax는 서로 다르다
+
+```text
+logits[b,t,:] = final_hidden[b,t,:] W_outᵀ + b_out   # V개 후보 점수
+```
+
+출력층은 **각 토큰 위치마다** 어휘사전의 모든 후보에 점수를 낸다. 이 점수는 로짓이지 비율이 아니다. 학습 손실은 로짓과 정답 다음 토큰 ID를 비교하고, 확률이 필요할 때는 어휘사전 축 `V`에 softmax를 적용한다. 반면 어텐션 softmax는 각 위치가 문맥의 `T`개 위치를 얼마나 참고할지 계산한다.
+
 - GPT = **어제 만든 MHA를 블록으로 감싸서 12번 쌓은 것** + 앞뒤로 임베딩과 출력층.
 - 블록 1개 = MHA 1개 + FFN 1개 + LayerNorm 2개 + 숏컷 2개. 블록마다 가중치는 따로다.
 - 오늘 할 일: 블록 부품(LayerNorm → GELU·FFN → 숏컷)을 채워서 `TransformerBlock`을 완성.
