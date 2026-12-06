@@ -5,90 +5,52 @@
 ### 한눈에 보기
 
 ```mermaid
-flowchart LR
-    I["토큰 ID<br/>(2, 4)"] --> TE["토큰 임베딩<br/>(2, 4, 768)"]
-    TE --> ADD["+ 위치 임베딩<br/>(4, 768)"]
-    ADD --> DO["드롭아웃"]
-    DO --> B["트랜스포머 블록 × 12<br/>모양 유지 (2, 4, 768)"]
-    B --> LN["최종 LayerNorm"]
-    LN --> OUT["출력층 Linear<br/>768 → 50257"]
-    OUT --> L["로짓<br/>(2, 4, 50257)"]
+flowchart TB
+    TXT["텍스트"] --> TOK["Tokenizer<br/>텍스트 → 토큰 ID"] --> IDS["토큰 ID I<br/>(B,T)"]
+    IDS --> TE["토큰 임베딩 조회<br/>E_tok[I]<br/>표 (V,C) → (B,T,C)"]
+    POS["위치 임베딩 조회<br/>E_pos[0:T]<br/>(T,C), 배치 B에 재사용"] --> ADD_E["X = E_tok[I] + E_pos<br/>(B,T,C)"]
+    TE --> ADD_E --> DE["임베딩 Dropout<br/>(B,T,C)"]
 
-    classDef tbl fill:#E1F5EE,stroke:#0F6E56,color:#085041
-    classDef op fill:#F1EFE8,stroke:#5F5E5A,color:#444441
-    classDef blk fill:#FDF3D7,stroke:#9A6B00,color:#5C4000
-    class I,L tbl
-    class TE,ADD,DO,LN,OUT op
-    class B blk
+    subgraph STACK["TransformerBlock × N · 각 블록의 입출력 (B,T,C)"]
+      direction TB
+      X["블록 입력 x<br/>(B,T,C)"] --> LN1["사전 정규화<br/>u = LN₁(x)<br/>(B,T,C)"]
+      LN1 --> QKV["헤드별 선형층<br/>Q=uW_Qᵀ, K=uW_Kᵀ, V=uW_Vᵀ<br/>(B,H,T,d), d=C/H"]
+      QKV --> AT["마스크드 어텐션<br/>A=softmax(QKᵀ/√d + M)<br/>A:(B,H,T,T), Z=AV:(B,H,T,d)"]
+      AT --> CAT["헤드 축 이어 붙이기<br/>Concat(Z₁,…,Z_H)<br/>(B,T,C)"]
+      CAT --> WO["out_proj<br/>m=Concat(Z)W_Oᵀ+b_O<br/>(B,T,C)"]
+      WO --> DA["Dropout(m)<br/>(B,T,C)"] --> ADD1(("+"))
+      X -. "숏컷 x" .-> ADD1
+      ADD1 --> H["h = x + Dropout(m)<br/>(B,T,C)"]
+      H --> LN2["사전 정규화<br/>v = LN₂(h)<br/>(B,T,C)"]
+      LN2 --> W1["Linear 1<br/>z₁=vW₁ᵀ+b₁<br/>C → 4C · (B,T,4C)"]
+      W1 --> GELU["GELU(z₁)<br/>각 칸에 적용<br/>(B,T,4C)"]
+      GELU --> W2["Linear 2<br/>f=GELU(z₁)W₂ᵀ+b₂<br/>4C → C · (B,T,C)"]
+      W2 --> DF["Dropout(f)<br/>(B,T,C)"] --> ADD2(("+"))
+      H -. "숏컷 h" .-> ADD2
+      ADD2 --> Y["y = h + Dropout(f)<br/>(B,T,C)"]
+    end
+
+    DE --> X
+    Y --> FLN["최종 LayerNorm<br/>(B,T,C)"]
+    FLN --> OUT["출력층 Linear<br/>logits = rW_outᵀ+b_out<br/>C → V"]
+    OUT --> LOG["로짓<br/>(B,T,V): 위치마다 V개 후보 점수"]
+    LOG -. "확률이 필요할 때 softmax over V" .-> PROB["다음 토큰 후보 확률<br/>(B,T,V)"]
+
+    classDef data fill:#E1F5EE,stroke:#0F6E56,color:#085041
+    classDef norm fill:#E8F0FE,stroke:#356AC3,color:#173B73
+    classDef att fill:#DDEBFA,stroke:#356AC3,color:#173B73
+    classDef ffn fill:#FCE8E6,stroke:#B64232,color:#76291F
+    classDef residual fill:#FFF3CD,stroke:#A87900,color:#624700
+    class IDS,LOG,PROB data
+    class LN1,LN2,FLN norm
+    class QKV,AT,CAT,WO att
+    class W1,GELU,W2 ffn
+    class ADD1,ADD2,H,Y residual
 ```
 
-### 텍스트 토큰화부터 출력층까지: shape와 수식
+기호: `B`=배치 안 시퀀스 수, `T`=시퀀스당 토큰 위치 수, `C`=위치별 벡터 폭, `V`=어휘사전 크기, `H`=헤드 수, `d=C/H`. `M`은 미래 토큰을 가리는 마스크, 점선은 숏컷이다.
 
-기호: `B`=배치 안 시퀀스 수, `T`=시퀀스 하나의 토큰 위치 수, `C`=위치마다 표현 숫자 수, `V`=어휘사전 토큰 종류 수, `H`=헤드 수, `d=C/H`.
-
-```text
-텍스트
-  │ tokenizer: 텍스트를 토큰 ID로 바꿈
-  ▼
-token IDs I                                      (B, T)
-  │ 토큰 임베딩 E_tok[I]                         (B, T, C)
-  │ 위치 임베딩 E_pos[0:T]                       (T, C) ── broadcast across B
-  └────────────── 더하기: X = E_tok[I] + E_pos     (B, T, C)
-                               │ Dropout
-                               ▼
-                 ┌──── TransformerBlock × N ──────────────────────────┐
-                 │ 입력 x                                    (B,T,C)  │
-                 │   ├─ LN₁(x)                                (B,T,C)  │
-                 │   ├─ Q,K,V → masked self-attention          (B,T,C)  │
-                 │   ├─ dropout(attention output)               (B,T,C)  │
-                 │   └─ h = x + dropout(MHA(LN₁(x)))            (B,T,C)  │
-                 │        ├─ LN₂(h)                             (B,T,C)  │
-                 │        ├─ FFN: C → 4C → GELU → C             (B,T,C)  │
-                 │        ├─ dropout(FFN output)                 (B,T,C)  │
-                 │        └─ y = h + dropout(FFN(LN₂(h)))        (B,T,C)  │
-                 └───────────────────────────────────────────────────────┘
-                               │
-                               ▼
-                 final LayerNorm                  (B, T, C)
-                               │ Linear(C → V)
-                               ▼
-                 logits: 다음 토큰 후보 점수          (B, T, V)
-                               │ 선택적으로 softmax over V
-                               ▼
-                 다음 토큰 후보별 확률              (B, T, V)
-```
-
-#### 블록 안의 수식
-
-한 헤드에서 `d=C/H`라면, 위치 축에 대해 다음 계산을 한다. `M`은 미래 위치를 가리는 causal mask다.
-
-```text
-Q = X W_Q,  K = X W_K,  V = X W_V              각 헤드의 마지막 폭 d
-A = softmax((Q Kᵀ)/√d + M, dim=마지막 위치 축)  (B, H, T, T)
-head = A V                                      (B, H, T, d)
-MHA(X) = Concat(head₁,...,head_H) W_O           (B, T, C)
-```
-
-`Concat`은 헤드 결과를 feature 축으로 이어 붙인다. 그 뒤 `W_O`가 헤드의 숫자들을 선형 결합한다. PyTorch `Linear(C,C)`의 저장 weight 모양은 `(C,C)`이고, 각 위치에서 입력 벡터와 행렬곱해 폭 `C`의 출력을 낸다.
-
-FFN은 한 위치 벡터에 대해 다음처럼 계산하고, 같은 가중치를 모든 `(b,t)` 위치에 적용한다.
-
-```text
-z₁ = LN₂(h) W₁ᵀ + b₁                         (B, T, 4C)
-a  = GELU(z₁)                                  (B, T, 4C)
-f  = a W₂ᵀ + b₂                                (B, T, C)
-y  = h + Dropout(f)                            (B, T, C)
-```
-
-PyTorch `nn.Linear`는 내부적으로 `input @ weight.T + bias`를 계산한다. 따라서 두 Linear는 각각 `C→4C`, `4C→C`이며, GELU는 중간 `4C` 칸 각각에 적용된다.
-
-#### 마지막 출력층과 어텐션의 softmax는 서로 다르다
-
-```text
-logits[b,t,:] = final_hidden[b,t,:] W_outᵀ + b_out   # V개 후보 점수
-```
-
-출력층은 **각 토큰 위치마다** 어휘사전의 모든 후보에 점수를 낸다. 이 점수는 로짓이지 비율이 아니다. 학습 손실은 로짓과 정답 다음 토큰 ID를 비교하고, 확률이 필요할 때는 어휘사전 축 `V`에 softmax를 적용한다. 반면 어텐션 softmax는 각 위치가 문맥의 `T`개 위치를 얼마나 참고할지 계산한다.
+각 `Linear`는 PyTorch 기준 `input @ weight.T + bias`를 계산한다. 어텐션 softmax는 문맥 위치 `T`에 대한 참고 비율을 만들고, 출력층 로짓은 어휘 후보 `V`개의 점수다. 로짓은 확률이 아니며, 필요할 때 `V`축 softmax로 확률을 만든다.
 
 - GPT = **어제 만든 MHA를 블록으로 감싸서 12번 쌓은 것** + 앞뒤로 임베딩과 출력층.
 - 블록 1개 = MHA 1개 + FFN 1개 + LayerNorm 2개 + 숏컷 2개. 블록마다 가중치는 따로다.
