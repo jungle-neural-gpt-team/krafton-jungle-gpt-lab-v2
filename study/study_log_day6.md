@@ -16,11 +16,12 @@ flowchart TB
       direction TB
       X["블록 입력 x<br/>(B,T,C)"] --> LN1["층 정규화 1<br/>u = LN₁(x)<br/>(B,T,C)"]
       LN1 --> QKV["헤드별 선형층<br/>Q=uW_Qᵀ, K=uW_Kᵀ<br/>V=uW_Vᵀ · d=C/H<br/>(B,H,T,d)"]
-      QKV --> AT["마스크드 어텐션 점수<br/>A=softmax(QKᵀ/√d + M)<br/>(B,H,T,T)"]
+      QKV --> SCORE["마스크드 점수<br/>S = QKᵀ / sqrt(d) + M<br/>(B,H,T,T)"]
+      SCORE --> AT["softmax<br/>A = softmax(S)<br/>(B,H,T,T)"]
       AT --> ADROP["어텐션 Dropout<br/>A′: (B,H,T,T)"]
       ADROP --> AV["가중합<br/>Z=A′V<br/>(B,H,T,d)"]
       AV --> CAT["헤드 결과 이어 붙이기<br/>Concat(Z₁,…,Z_H)<br/>(B,T,C)"]
-      CAT --> WO["out_proj<br/>m=Concat(Z)W_Oᵀ+b_O<br/>(B,T,C)"]
+      CAT --> WO["out_proj<br/>m = Concat(Z) @ W_Oᵀ<br/>+ b_O<br/>(B,T,C)"]
       WO --> DA["Dropout · 어텐션 출력<br/>(B,T,C)"] --> ADD1(("+"))
       X -. "숏컷: x를 그대로 전달" .-> ADD1
       ADD1 --> H["숏컷 덧셈 결과 h<br/>h = x + Dropout(m)<br/>(B,T,C)"]
@@ -46,7 +47,7 @@ flowchart TB
     classDef default fill:#F1EFE8,stroke:#5F5E5A,color:#444441,padding:18px,font-size:16px
     class IDS,LOG data
     class LN1,LN2,FLN norm
-    class QKV,AT,ADROP,AV,CAT,WO,DA att
+    class QKV,SCORE,AT,ADROP,AV,CAT,WO,DA att
     class W1,GELU,W2,DF ffn
     class ADD1,ADD2,H,Y residual
 ```
