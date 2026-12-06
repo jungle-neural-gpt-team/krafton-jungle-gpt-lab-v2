@@ -5,7 +5,8 @@
 ### 한눈에 보기
 
 ```mermaid
-flowchart LR
+%%{init: {"themeVariables": {"fontSize": "16px"}, "flowchart": {"htmlLabels": true, "nodeSpacing": 34, "rankSpacing": 42}}}%%
+flowchart TB
     TXT["텍스트"] --> TOK["Tokenizer<br/>텍스트 → 토큰 ID"] --> IDS["토큰 ID I<br/>(B,T)"]
     IDS --> TE["토큰 임베딩 조회<br/>E_tok[I]<br/>표 (V,C)<br/>결과 (B,T,C)"]
     POS["위치 임베딩 조회<br/>E_pos[0:T]<br/>표와 조회 결과 (T,C)<br/>배치 B에 재사용"] --> ADD_E["X = E_tok[I] + E_pos<br/>(B,T,C)"]
