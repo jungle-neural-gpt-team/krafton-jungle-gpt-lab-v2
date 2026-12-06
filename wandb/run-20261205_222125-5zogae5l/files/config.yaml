@@ -1,0 +1,78 @@
+_wandb:
+    value:
+        cli_version: 0.31.3
+        e:
+            01a2465d-d9a7-73fb-92ba-9a741c1ad327:
+                apple:
+                    ecpuCores: 6
+                    gpuCores: 8
+                    macModel: Mac16,12
+                    memoryGb: 16
+                    name: Apple M4
+                    pcpuCores: 4
+                    ramTotalBytes: "17179869184"
+                    swapTotalBytes: "3489660928"
+                args:
+                    - --part
+                    - "1"
+                    - --seeds
+                    - "0"
+                    - "1"
+                    - "2"
+                    - --wandb
+                codePath: experiments/e4_2_heads.py
+                codePathLocal: experiments/e4_2_heads.py
+                cpu:
+                    model: Apple M4
+                cpu_count: 10
+                cpu_count_logical: 10
+                disk:
+                    /:
+                        total: "245107195904"
+                        used: "243798114304"
+                email: velocitygoal@gmail.com
+                executable: /opt/anaconda3/envs/gpt-lab/bin/python
+                git:
+                    commit: 1526360ba6ec4381673b8f12562a88b326127148
+                    remote: git@github.com:jungle-neural-gpt-team/krafton-jungle-gpt-lab-v2.git
+                host: velocitygoalui-MacBookAir.local
+                memory:
+                    total: "17179869184"
+                os: macOS-26.2-arm64-arm-64bit
+                program: /Users/velocitygoal/Desktop/jungle/minigpt/krafton-jungle-gpt-lab-v2/experiments/e4_2_heads.py
+                python: CPython 3.12.16
+                root: /Users/velocitygoal/Desktop/jungle/minigpt/krafton-jungle-gpt-lab-v2
+                startedAt: "2026-12-05T13:21:25.411121Z"
+                writerId: 01a2465d-d9a7-73fb-92ba-9a741c1ad327
+        m: []
+        python_version: 3.12.16
+        t:
+            "1":
+                - 1
+            "2":
+                - 1
+            "3":
+                - 2
+                - 13
+                - 16
+                - 61
+            "4": 3.12.16
+            "5": 0.31.3
+            "8":
+                - 16
+            "10":
+                - 20
+            "12": 0.31.3
+            "13": darwin-arm64
+d:
+    value: 128
+head_dim:
+    value: 32
+heads:
+    value: 4
+kv_heads:
+    value: 4
+params:
+    value: 668416
+seed:
+    value: 2

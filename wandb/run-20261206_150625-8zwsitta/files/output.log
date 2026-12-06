@@ -1,0 +1,41 @@
+Traceback (most recent call last):
+  File "/Users/velocitygoal/Desktop/jungle/minigpt/krafton-jungle-gpt-lab-v2/experiments/e4_2_heads.py", line 387, in <module>
+    r = run(d, h, kv, seed, data, args.steps, args.eval_every, args.wandb, args.arch)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/velocitygoal/Desktop/jungle/minigpt/krafton-jungle-gpt-lab-v2/experiments/e4_2_heads.py", line 260, in run
+    loss = loss_of(m, x, y)
+           ^^^^^^^^^^^^^^^^
+  File "/Users/velocitygoal/Desktop/jungle/minigpt/krafton-jungle-gpt-lab-v2/experiments/e4_2_heads.py", line 174, in loss_of
+    return nn.functional.cross_entropy(model(x).flatten(0, 1), y.flatten())
+                                       ^^^^^^^^
+  File "/opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1787, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1798, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/velocitygoal/Desktop/jungle/minigpt/krafton-jungle-gpt-lab-v2/experiments/e4_2_heads.py", line 131, in forward
+    return self.head(self.blocks[0](x))
+                     ^^^^^^^^^^^^^^^^^
+  File "/opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1787, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1798, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/velocitygoal/Desktop/jungle/minigpt/krafton-jungle-gpt-lab-v2/experiments/e4_2_heads.py", line 151, in forward
+    out, self.weights = self.attn(x, return_attention_weights=True)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1787, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1798, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/velocitygoal/Desktop/jungle/minigpt/krafton-jungle-gpt-lab-v2/src/attention.py", line 82, in forward
+    context_vec, attn_weights = scaled_dot_product_attention(queries, keys, values, mask=mask, dropout=self.dropout)
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/velocitygoal/Desktop/jungle/minigpt/krafton-jungle-gpt-lab-v2/src/attention_practice.py", line 50, in scaled_dot_product_attention
+    attn_scores = attn_scores.masked_fill(mask, float('-inf'))
+                                               ^^^^^^^^^^^^^
+KeyboardInterrupt

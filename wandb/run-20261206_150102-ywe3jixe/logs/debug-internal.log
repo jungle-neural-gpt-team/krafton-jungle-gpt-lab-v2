@@ -1,0 +1,18 @@
+{"time":"2026-12-06T15:01:02.266933+09:00","level":"INFO","msg":"wandb-core"}
+{"time":"2026-12-06T15:01:02.266977+09:00","level":"INFO","msg":"stream: starting","core version":"0.31.3"}
+{"time":"2026-12-06T15:01:02.26714+09:00","level":"INFO","msg":"stream: created new stream","id":"ywe3jixe"}
+{"time":"2026-12-06T15:01:02.267157+09:00","level":"INFO","msg":"handler: started"}
+{"time":"2026-12-06T15:01:02.267289+09:00","level":"INFO","msg":"stream: started"}
+{"time":"2026-12-06T15:01:02.267293+09:00","level":"INFO","msg":"writer: started","stream_id":"ywe3jixe"}
+{"time":"2026-12-06T15:01:02.267305+09:00","level":"INFO","msg":"sender: started"}
+{"time":"2026-12-06T15:01:02.833538+09:00","level":"ERROR","msg":"monitor: wandb-symon binary not found: wandb-symon not found in /opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/wandb/bin"}
+{"time":"2026-12-06T15:01:19.67826+09:00","level":"INFO","msg":"filestream: sending request","total_files":2,"history_offset":0,"history_lines":9,"uploaded_len":2}
+{"time":"2026-12-06T15:01:19.980344+09:00","level":"INFO","msg":"filestream: request sent","status":"200 OK"}
+{"time":"2026-12-06T15:01:30.083054+09:00","level":"INFO","msg":"fileTransfer: Close: file transfer manager closed"}
+{"time":"2026-12-06T15:01:30.084556+09:00","level":"INFO","msg":"filestream: sending request","total_files":2,"history_offset":9,"history_lines":7,"uploaded_len":2,"complete":true,"exit_code":0}
+{"time":"2026-12-06T15:01:30.385017+09:00","level":"INFO","msg":"filestream: request sent","status":"200 OK"}
+{"time":"2026-12-06T15:01:30.387148+09:00","level":"INFO","msg":"handler: operation stats","stats":{}}
+{"time":"2026-12-06T15:01:30.390901+09:00","level":"INFO","msg":"stream: finishing up"}
+{"time":"2026-12-06T15:01:30.390918+09:00","level":"INFO","msg":"handler: closed"}
+{"time":"2026-12-06T15:01:30.390996+09:00","level":"INFO","msg":"sender: closed"}
+{"time":"2026-12-06T15:01:30.391006+09:00","level":"INFO","msg":"stream: all finished"}
