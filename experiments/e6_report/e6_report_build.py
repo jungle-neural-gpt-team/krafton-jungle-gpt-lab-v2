@@ -157,57 +157,6 @@ def section_exp1():
     return lines, {"best": best, "best_val": min(mr), "gaps": gaps, "d5best": d5best}
 
 
-def section_exp2():
-    """실험 2: 헤드를 64까지 늘려도 계속 좋아지나 (emb 128)."""
-    r2 = runs(EXP2)
-    r0 = runs(EXP0)
-    if not r2:
-        return [], None
-    lines = ["## 실험 2 — 헤드를 64까지 늘려도 계속 좋아지나?", "",
-             "> **조건:** Light, emb 128 고정, 1,500스텝, 시드 0·1·2. 헤드 0·1·4·16의 `mha_res`는 실험 0 값을 재사용하고, 32·64만 새로 학습했다.",
-             "",
-             "여기서 '헤드를 늘린다'는 건 어텐션을 더 잘게 쪼개는 일이다. "
-             "emb 128은 전체 칸이 128개라, 헤드 1이면 헤드 하나가 128칸을 다 보고, "
-             "헤드 16이면 각 헤드가 8칸, 헤드 64면 2칸만 본다. 즉 헤드 수를 늘리는 것은 "
-             "**헤드 하나의 시야를 좁히고 대신 여러 헤드로 나누는 일**이다. "
-             "이 실험은 그 좁은 시야가 성능을 떨어뜨리는지 본다.",
-             "",
-             "값은 마지막 validation loss, 시드 평균 [최솟값–최댓값]이다.",
-             "",
-             "| 헤드 | 헤드당 칸(head_dim) | Day 5 `mha` | 잔차+LN `mha_res` |",
-             "|---:|---:|---:|---:|"]
-    mr = {}
-    for h in (0, 1, 4, 16, 32, 64):
-        if h in (32, 64):
-            v = [r2[f"d128_h{h}_s{s}"]["final_val"] for s in SEEDS
-                 if f"d128_h{h}_s{s}" in r2]
-        else:
-            v = [r0[f"mha_res_light_h{h}_s{s}"]["final_val"] for s in SEEDS
-                 if f"mha_res_light_h{h}_s{s}" in r0]
-        mr[h] = mean(v)
-        hd = "-" if h == 0 else str(128 // h)
-        lines.append(f"| {h} | {hd} | {fmt(day5_val(128, h))} | {fmt(v)} |")
-    d5_1, d5_64 = mean(day5_val(128, 1)), mean(day5_val(128, 64))
-    lines += ["", "![실험 2](e6_fig2_heads.png)", "",
-              f"헤드 1 → 64에서 `mha_res`는 {mr[1]:.3f} → {mr[64]:.3f}"
-              f"({mr[1] - mr[64]:.3f} 감소)였다. 헤드당 칸이 2까지 줄어도 "
-              "계속 좋아지는 방향은 같고, 헤드를 늘려서 얻는 총량도 0.127이다. "
-              "다만 손실이 낮을수록 더 내려가기 어려워서, 헤드 64의 이득이 "
-              "헤드 1의 이득보다 작다는 것만으로 '헤드 수가 무의미하다'고 "
-              "말할 수는 없다. 여기서 볼 것은 총 이득이 0.127로 줄고 "
-              "헤드 수별 차이가 0.044, 0.041, 0.025, 0.017로 줄어든다는 점이고, "
-              "그 이상 늘려서 얻는 몫이 빠르게 작아진다는 것이다.",
-              "",
-              "헤드 수별 차이는 헤드 1→4 0.044, 4→16 0.041, 16→32 0.025, 32→64 0.017로 "
-              "줄어든다. 그래서 헤드를 늘릴수록 추가 이득은 작아지지만, 16에서 "
-              "바닥이 되지는 않는다.",
-              "",
-              "**그림 시간축 주의:** Day 5 시간은 학습 구간만, 실험 0에서 가져온 헤드 "
-              "0·1·4·16 시간은 평가를 포함한 경과 시간, 헤드 32·64 시간은 학습 구간만 잰 "
-              "값이다. 시간선은 같은 측정법끼리의 비교가 아니다.",
-              "",
-              "표 전체는 [`e6_exp2_heads32_64.md`](e6_exp2_heads32_64.md)에 있다.", ""]
-    return lines, {"mr": mr, "d5_1": d5_1, "d5_64": d5_64}
 def section_exp3():
     """실험 1-2: 헤드 x 차원 격자에서 순위가 뒤집히는 지점."""
     r = runs(EXP3)
@@ -328,9 +277,9 @@ def section_exp52():
 
 # ---------------------------------------------------------------- 요약·한계
 
-def section_summary(s0, s1, s2, s3):
+def section_summary(s0, s1, s3):
     """Day 5 결론 4개를 Day 6 결과와 나란히 두고, 무엇을 뜻하는지까지 쓴다."""
-    if not (s0 or s1 or s2 or s3):
+    if not (s0 or s1 or s3):
         return []
     lines = ["## 한눈에 보기 — 결론이 어떻게 달라졌나", "",
              "**헤드 수 결론은 '많을수록 좋다'가 아니라, 조건별로 방향이 다르다.** "
@@ -434,16 +383,6 @@ def section_summary(s0, s1, s2, s3):
             "",
         ]
 
-    if s2:
-        lines += [
-            f"**5. head_dim 2(헤드 64개)까지 좋아지지만, 그 이득도 잔차 쪽에서는 작다.** "
-            f"Day 5는 헤드 1 → 64에서 0.44 좋아졌지만, "
-            f"잔차+LN에서는 {s2['mr'][1] - s2['mr'][64]:.2f}다. "
-            "헤드 수를 늘리는 건 어느 선까지는 유효한 수단이지만, "
-            "한계효용이 빠르게 줄어든다는 뜻이다.",
-            "",
-        ]
-
     if s3 and s3.get("flip_res"):
         lines += [
             f"**6. 차원이 커지면 헤드 수가 많은 쪽이 불리해지는 건 원래 있던 패턴이다.** "
@@ -523,7 +462,6 @@ def section_limits(s0, s3):
 def main():
     s0_lines, s0 = section_exp0()
     s1_lines, s1 = section_exp1()
-    s2_lines, s2 = section_exp2()
     s3_lines, s3 = section_exp3()
     s52_lines, s52 = section_exp52()
 
@@ -588,18 +526,18 @@ flowchart LR
             "**Basic**(vocab 3,000, ctx 128)은 이번 실험에서 돌리지 않았다. "
             "Day 5 결과 파일은 읽기만 했다.", ""]
 
-    lines = head + section_summary(s0, s1, s2, s3)
-    lines += s0_lines + s1_lines + s2_lines + s3_lines + s52_lines
+    lines = head + section_summary(s0, s1, s3)
+    lines += s0_lines + s1_lines + s3_lines + s52_lines
     lines += section_limits(s0, s3)
     runs_path = REPORT.parent / "e6_cond_runs.json"
     runs = json.loads(runs_path.read_text(encoding="utf-8"))["runs"] if runs_path.exists() else {}
     # 구조 조건 표(B/C 격자)는 요청대로 리포트에서 제외한다.
 
     REPORT.write_text("\n".join(lines), encoding="utf-8")
-    done = [n for n, s in [("0", s0), ("1", s1), ("2", s2), ("1-2", s3), ("5-2", s52)] if s]
+    done = [n for n, s in [("0", s0), ("1", s1), ("1-2", s3), ("5-2", s52)] if s]
     print(f"보고서 저장: {REPORT}")
     print(f"담긴 실험: {', '.join(done)}")
-    missing = [n for n, s in [("0", s0), ("1", s1), ("2", s2), ("1-2", s3), ("5-2", s52)] if not s]
+    missing = [n for n, s in [("0", s0), ("1", s1), ("1-2", s3), ("5-2", s52)] if not s]
     if missing:
         print(f"아직 없는 실험(건너뜀): {', '.join(missing)}")
 
