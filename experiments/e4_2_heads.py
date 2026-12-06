@@ -341,12 +341,13 @@ PARTS = {
     "3": [(128, 4, kv) for kv in (4, 2, 1)],
     # 규모 비교: 각 규모의 과제 emb_dim에서 어텐션 없음 + 헤드 수 (과제 헤드 수 포함: Smoke 4, Light 4, Basic 6)
     "s": None,
+    "r": "Day 6 residual rerun: mha_res and userblock, Smoke/Light, heads 0/1/4/16",
 }
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--part", default="2", choices=["0", "1", "1b", "2", "2b", "2c", "3", "g", "s", "all"])
+    ap.add_argument("--part", default="2", choices=["0", "1", "1b", "2", "2b", "2c", "3", "g", "s", "r", "all"])
     ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
     ap.add_argument("--steps", type=int, default=1500)
     ap.add_argument("--eval-every", type=int, default=100)
@@ -360,6 +361,11 @@ if __name__ == "__main__":
     ap.add_argument("--wandb", action="store_true", help="W&B에도 기록 (선택)")
     args = ap.parse_args()
     torch.set_num_threads(max(1, torch.get_num_threads()))
+
+    if args.part == "r":
+        from e6_report.e6_residual_runner import run_suite
+        run_suite(args.seeds, args.steps, args.eval_every, args.val_batches)
+        raise SystemExit(0)
 
     cfg = set_scale(args.scale)
     PARTS["s"] = [(cfg["emb_dim"], h, h) for h in

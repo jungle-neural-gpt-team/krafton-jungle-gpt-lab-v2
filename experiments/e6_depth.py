@@ -17,21 +17,26 @@ from model import GPTModel
 N_LAYERS, SEEDS = 12, [0, 1, 2]
 
 
-def block_forward(self, x, shortcut, ln):
+def block_forward(self, x, shortcut, ln, ffn=True, post=False):
+    if post:  # Post-LN (원조 Transformer): 더한 뒤에 정규화 → 주 도로 위에 LN
+        x = self.norm1(x + self.drop_shortcut(self.att(x)))
+        return self.norm2(x + self.drop_shortcut(self.ff(x))) if ffn else x
     a = self.drop_shortcut(self.att(self.norm1(x) if ln else x))
     x = x + a if shortcut else a
+    if not ffn:  # FFN(비선형) 빼기
+        return x
     f = self.drop_shortcut(self.ff(self.norm2(x) if ln else x))
     return x + f if shortcut else f
 
 
-def run(seed, shortcut=True, ln=True):
+def run(seed, shortcut=True, ln=True, ffn=True, post=False):
     cfg = dict(SMOKE_CONFIG, n_layers=N_LAYERS, drop_rate=0.0)
     torch.manual_seed(seed)
     model = GPTModel(cfg)
     stds = []
     for b in model.trf_blocks:
         b.forward = types.MethodType(
-            lambda self, x, s=shortcut, l=ln: block_forward(self, x, s, l), b)
+            lambda self, x, s=shortcut, l=ln, f=ffn, p=post: block_forward(self, x, s, l, f, p), b)
         b.register_forward_hook(lambda m, i, o: stds.append(o.std().item()))
     idx = torch.randint(0, cfg["vocab_size"], (4, cfg["context_length"]))
     x_in = idx[:, :-1]  # GPTModel.forward는 Day 7 과제라, 같은 순서를 여기서 직접 계산
@@ -41,7 +46,7 @@ def run(seed, shortcut=True, ln=True):
     loss = F.cross_entropy(logits.flatten(0, 1), idx[:, 1:].flatten())
     loss.backward()
     grads = [b.att.W_query.weight.grad.abs().mean().item() for b in model.trf_blocks]
-    return {"std": stds, "grad": grads}
+    return {"std": stds, "grad": grads, "loss": loss.item()}
 
 
 def mean_over_seeds(runs, key):
@@ -49,13 +54,15 @@ def mean_over_seeds(runs, key):
 
 
 if __name__ == "__main__":
-    variants = {"전체": {}, "숏컷 없음": {"shortcut": False}, "LN 없음": {"ln": False}}
+    variants = {"전체": {}, "숏컷 없음": {"shortcut": False}, "LN 없음": {"ln": False},
+                "FFN 없음": {"ffn": False}, "Post-LN": {"post": True}}
     out = {}
     for name, kw in variants.items():
         runs = [run(s, **kw) for s in SEEDS]
-        out[name] = {"std": mean_over_seeds(runs, "std"), "grad": mean_over_seeds(runs, "grad")}
+        out[name] = {"std": mean_over_seeds(runs, "std"), "grad": mean_over_seeds(runs, "grad"),
+                     "loss": sum(r["loss"] for r in runs) / len(runs)}
         g, s = out[name]["grad"], out[name]["std"]
-        print(f"{name:6s} | 기울기 블록1 {g[0]:.2e}  블록12 {g[-1]:.2e}"
+        print(f"{name:6s} | 기울기 블록1 {g[0]:.2e}  블록12 {g[-1]:.2e}  최종 loss {out[name]['loss']:.3f}"
               f" | 값 크기 블록1 {s[0]:.2f} → 블록12 {s[-1]:.2f}")
 
     rep = os.path.join(ROOT, "experiments", "e6_report"); os.makedirs(rep, exist_ok=True)
@@ -74,7 +81,7 @@ if __name__ == "__main__":
         plt.rcParams["axes.unicode_minus"] = False
         xs = list(range(1, N_LAYERS + 1))
         fig, ax = plt.subplots(1, 2, figsize=(11, 4))
-        for name, c in zip(out, ["#1f6f5c", "#c0392b", "#7f6000"]):
+        for name, c in zip(out, ["#1f6f5c", "#c0392b", "#7f6000", "#5b5ea6", "#888888"]):
             ax[0].plot(xs, out[name]["grad"], "o-", color=c, lw=2, ms=4, label=name)
             ax[1].plot(xs, out[name]["std"], "o-", color=c, lw=2, ms=4, label=name)
         ax[0].set_yscale("log"); ax[0].set_title("실험 1. 숏컷이 없으면 앞 블록 기울기가 사라질까?", loc="left")

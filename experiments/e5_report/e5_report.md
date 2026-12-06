@@ -240,4 +240,8 @@ python experiments/e4_2_heads.py --part 3 --seeds 0 1 2        # K·V 공유
 python experiments/e4_2_heads.py --scale smoke --part s --seeds 0 1 2
 python experiments/e4_2_heads.py --scale basic --part s --seeds 0 --steps 3000 --eval-every 250
 python experiments/e4_2_plot.py && python experiments/e4_2_causal.py && python experiments/e4_2_token_gain.py
+<<<<<<< HEAD
 python experiments/e4_3_mnist_pixels.py --npz <mnist.npz 경로>
+=======
+python experiments/e4_3_mnist_pixels.py --npz <mnist.npz 경로>
+>>>>>>> 899c579 (docs: Day 6 보고서 정리 — 숏컷 효과 분해와 구조 조건 실험 결과 추가)
