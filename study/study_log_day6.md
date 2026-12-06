@@ -5,15 +5,15 @@
 ### 한눈에 보기
 
 ```mermaid
-%%{init: {"themeVariables": {"fontSize": "16px"}, "flowchart": {"htmlLabels": true, "wrappingWidth": 320, "nodeSpacing": 34, "rankSpacing": 42, "padding": 32}}}%%
-flowchart LR
-    TXT["입력 텍스트"] --> TOK["텍스트 토큰화<br/>Tokenizer → ID"] --> IDS["토큰 ID<br/>(B,T)"]
-    IDS --> EMB["토큰 임베딩층<br/>E_tok[I] · (B,T,C)"]
-    POS["위치 임베딩층<br/>E_pos[0:T] · (T,C)"] --> SUM["임베딩 더하기<br/>X=E_tok[I]+E_pos<br/>(B,T,C)"]
-    EMB --> SUM --> DROP["Dropout<br/>(B,T,C)"] --> BLOCK["TransformerBlock × N<br/>(B,T,C)"] --> FINAL["최종 LayerNorm<br/>(B,T,C)"] --> HEAD["선형 출력층<br/>logits=rW_outᵀ+b_out<br/>(B,T,V)"]
-    classDef data fill:#E1F5EE,stroke:#0F6E56,color:#085041,padding:32px,font-size:16px
-    classDef op fill:#F1EFE8,stroke:#5F5E5A,color:#444441,padding:32px,font-size:16px
-    classDef block fill:#DDEBFA,stroke:#356AC3,color:#173B73,padding:32px,font-size:16px
+%%{init: {"themeVariables": {"fontSize": "18px"}, "flowchart": {"htmlLabels": true, "wrappingWidth": 360, "nodeSpacing": 42, "rankSpacing": 48, "padding": 36}}}%%
+flowchart TB
+    TXT["입력 텍스트"] --> TOK["텍스트 토큰화<br/>Tokenizer가 텍스트를 토큰 ID로 변환"] --> IDS["토큰 ID I<br/>(B,T)"]
+    IDS --> EMB["토큰 임베딩층<br/>E_tok[I] · 출력 (B,T,C)"]
+    POS["위치 임베딩층<br/>E_pos[0:T] · 출력 (T,C)"] --> SUM["임베딩 더하기<br/>X = E_tok[I] + E_pos<br/>(B,T,C)"]
+    EMB --> SUM --> DROP["Dropout<br/>(B,T,C)"] --> BLOCK["TransformerBlock × N<br/>(B,T,C)"] --> FINAL["최종 LayerNorm<br/>(B,T,C)"] --> HEAD["선형 출력층<br/>logits = rW_outᵀ + b_out<br/>(B,T,V)"]
+    classDef data fill:#E1F5EE,stroke:#0F6E56,color:#085041,padding:36px,font-size:18px
+    classDef op fill:#F1EFE8,stroke:#5F5E5A,color:#444441,padding:36px,font-size:18px
+    classDef block fill:#DDEBFA,stroke:#356AC3,color:#173B73,padding:36px,font-size:18px
     class IDS,HEAD data
     class EMB,POS,SUM,DROP,FINAL op
     class BLOCK block
