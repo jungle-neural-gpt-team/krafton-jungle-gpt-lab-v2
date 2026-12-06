@@ -7,37 +7,36 @@
 ```mermaid
 %%{init: {"themeVariables": {"fontSize": "16px"}, "flowchart": {"htmlLabels": true, "nodeSpacing": 34, "rankSpacing": 42}}}%%
 flowchart TB
-    TXT["텍스트"] --> TOK["Tokenizer<br/>텍스트 → 토큰 ID"] --> IDS["토큰 ID I<br/>(B,T)"]
-    IDS --> TE["토큰 임베딩 조회<br/>E_tok[I]<br/>표 (V,C)<br/>결과 (B,T,C)"]
-    POS["위치 임베딩 조회<br/>E_pos[0:T]<br/>표와 조회 결과 (T,C)<br/>배치 B에 재사용"] --> ADD_E["X = E_tok[I] + E_pos<br/>(B,T,C)"]
+    TXT["입력 텍스트"] --> TOK["텍스트 토큰화<br/>Tokenizer → 토큰 ID"] --> IDS["토큰 ID I<br/>(B,T)"]
+    IDS --> TE["토큰 임베딩 조회<br/>E_tok[I] · 표 (V,C)"]
+    POS["위치 임베딩 조회<br/>표 (context_length,C)<br/>E_pos[0:T] → (T,C)"] --> ADD_E["토큰 + 위치 임베딩<br/>X = E_tok[I] + E_pos<br/>(B,T,C)"]
     TE --> ADD_E --> DE["임베딩 Dropout<br/>(B,T,C)"]
 
-    subgraph STACK["TransformerBlock × N · 각 블록의 입출력 (B,T,C)"]
+    subgraph STACK["TransformerBlock × N · 아래 단계 묶음이 블록 하나 · 입출력 (B,T,C)"]
       direction TB
-      X["블록 입력 x<br/>(B,T,C)"] --> LN1["사전 LayerNorm<br/>u = LN₁(x)<br/>(B,T,C)"]
-      LN1 --> QKV["헤드별 선형층<br/>Q = uW_Qᵀ<br/>K = uW_Kᵀ<br/>V = uW_Vᵀ<br/>(B,H,T,d), d=C/H"]
-      QKV --> AT["마스크드 어텐션 점수<br/>A = softmax(QKᵀ/√d + M)<br/>A: (B,H,T,T)"]
+      X["블록 입력 x<br/>(B,T,C)"] --> LN1["층 정규화 1<br/>u = LN₁(x)<br/>(B,T,C)"]
+      LN1 --> QKV["헤드별 선형층<br/>Q=uW_Qᵀ, K=uW_Kᵀ<br/>V=uW_Vᵀ · d=C/H<br/>(B,H,T,d)"]
+      QKV --> AT["마스크드 어텐션 점수<br/>A=softmax(QKᵀ/√d + M)<br/>(B,H,T,T)"]
       AT --> ADROP["어텐션 Dropout<br/>A′: (B,H,T,T)"]
-      ADROP --> AV["가중합<br/>Z = A′V<br/>(B,H,T,d)"]
-      AV --> CAT["헤드 축 이어 붙이기<br/>Concat(Z₁,…,Z_H)<br/>shape (B,T,C)"]
-      CAT --> WO["out_proj 선형층<br/>m = Concat(Z)W_Oᵀ + b_O<br/>shape (B,T,C)"]
-      WO --> DA["Dropout(m)<br/>(B,T,C)"] --> ADD1(("+"))
-      X -. "숏컷 x" .-> ADD1
-      ADD1 --> H["h = x + Dropout(m)<br/>(B,T,C)"]
-      H --> LN2["사전 LayerNorm<br/>v = LN₂(h)<br/>(B,T,C)"]
-      LN2 --> W1["Linear 1<br/>z₁ = vW₁ᵀ + b₁<br/>C → 4C<br/>(B,T,4C)"]
-      W1 --> GELU["GELU(z₁)<br/>각 칸에 적용<br/>(B,T,4C)"]
-      GELU --> W2["Linear 2<br/>f = GELU(z₁)W₂ᵀ + b₂<br/>4C → C<br/>(B,T,C)"]
-      W2 --> DF["Dropout(f)<br/>(B,T,C)"] --> ADD2(("+"))
-      H -. "숏컷 h" .-> ADD2
-      ADD2 --> Y["y = h + Dropout(f)<br/>(B,T,C)"]
+      ADROP --> AV["가중합<br/>Z=A′V<br/>(B,H,T,d)"]
+      AV --> CAT["헤드 결과 이어 붙이기<br/>Concat(Z₁,…,Z_H)<br/>(B,T,C)"]
+      CAT --> WO["out_proj<br/>m=Concat(Z)W_Oᵀ+b_O<br/>(B,T,C)"]
+      WO --> DA["Dropout · 어텐션 출력<br/>(B,T,C)"] --> ADD1(("+"))
+      X -. "숏컷: x를 그대로 전달" .-> ADD1
+      ADD1 --> H["숏컷 덧셈 결과 h<br/>h = x + Dropout(m)<br/>(B,T,C)"]
+      H --> LN2["층 정규화 2<br/>v = LN₂(h)<br/>(B,T,C)"]
+      LN2 --> W1["FFN Linear 1<br/>z₁=vW₁ᵀ+b₁<br/>C→4C · (B,T,4C)"]
+      W1 --> GELU["GELU(z₁)<br/>(B,T,4C)"]
+      GELU --> W2["FFN Linear 2<br/>f=GELU(z₁)W₂ᵀ+b₂<br/>4C→C · (B,T,C)"]
+      W2 --> DF["Dropout · FFN 출력<br/>(B,T,C)"] --> ADD2(("+"))
+      H -. "숏컷: h를 그대로 전달" .-> ADD2
+      ADD2 --> Y["숏컷 덧셈 결과 y<br/>y = h + Dropout(f)<br/>(B,T,C)"]
     end
 
     DE --> X
-    Y --> FLN["최종 LayerNorm<br/>(B,T,C)"]
-    FLN --> OUT["출력층 Linear<br/>logits = rW_outᵀ + b_out<br/>C → V"]
-    OUT --> LOG["로짓 (B,T,V)<br/>위치마다 V개 후보 점수"]
-    LOG -. "확률이 필요할 때 softmax over V" .-> PROB["다음 토큰 후보 확률<br/>(B,T,V)"]
+    Y --> FLN["최종 층 정규화<br/>(B,T,C)"]
+    FLN --> OUT["선형 출력층<br/>logits = rW_outᵀ+b_out<br/>C → V"]
+    OUT --> LOG["로짓<br/>(B,T,V) · 위치마다 V개 점수"]
 
     classDef data fill:#E1F5EE,stroke:#0F6E56,color:#085041,padding:18px,font-size:16px
     classDef norm fill:#E8F0FE,stroke:#356AC3,color:#173B73,padding:18px,font-size:16px
@@ -45,10 +44,10 @@ flowchart TB
     classDef ffn fill:#FCE8E6,stroke:#B64232,color:#76291F,padding:18px,font-size:16px
     classDef residual fill:#FFF3CD,stroke:#A87900,color:#624700,padding:18px,font-size:16px
     classDef default fill:#F1EFE8,stroke:#5F5E5A,color:#444441,padding:18px,font-size:16px
-    class IDS,LOG,PROB data
+    class IDS,LOG data
     class LN1,LN2,FLN norm
-    class QKV,AT,ADROP,AV,CAT,WO att
-    class W1,GELU,W2 ffn
+    class QKV,AT,ADROP,AV,CAT,WO,DA att
+    class W1,GELU,W2,DF ffn
     class ADD1,ADD2,H,Y residual
 ```
 
