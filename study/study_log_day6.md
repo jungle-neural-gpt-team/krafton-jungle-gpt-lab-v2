@@ -22,32 +22,36 @@ flowchart LR
 ### TransformerBlock 하나: 두 가로 줄로 보기
 
 ```mermaid
-%%{init: {"themeVariables": {"fontSize": "16px"}, "flowchart": {"htmlLabels": true, "wrappingWidth": 320, "nodeSpacing": 34, "rankSpacing": 48, "padding": 32}}}%%
-flowchart TB
-    subgraph ATT["첫 번째 가지 · 어텐션"]
-      direction LR
-      X["입력 x<br/>(B,T,C)"] --> LN1["층 정규화 1<br/>u=LN₁(x)"]
-      LN1 --> MHA["마스크드 멀티헤드 어텐션<br/>Q=uW_Qᵀ, K=uW_Kᵀ, V=uW_Vᵀ<br/>A=softmax(QKᵀ/sqrt(d)+M)<br/>Z=Dropout(A)V<br/>m=Concat(Z)W_Oᵀ+b_O<br/>(B,T,C)"]
-      MHA --> DA["Dropout<br/>(B,T,C)"] --> ADD1(("+"))
-      X -. "숏컷 x" .-> ADD1
-      ADD1 --> H["h=x+Dropout(m)<br/>(B,T,C)"]
-    end
-    subgraph FF["두 번째 가지 · FFN"]
-      direction LR
-      H2["입력 h<br/>(B,T,C)"] --> LN2["층 정규화 2<br/>v=LN₂(h)"]
-      LN2 --> FFN["피드 포워드<br/>z₁=vW₁ᵀ+b₁ · C→4C<br/>GELU(z₁)<br/>f=GELU(z₁)W₂ᵀ+b₂ · 4C→C<br/>(B,T,C)"]
-      FFN --> DF["Dropout<br/>(B,T,C)"] --> ADD2(("+"))
-      H2 -. "숏컷 h" .-> ADD2
-      ADD2 --> Y["출력 y=h+Dropout(f)<br/>(B,T,C)"]
-    end
-    H --> H2
-    classDef norm fill:#E8F0FE,stroke:#356AC3,color:#173B73,padding:32px,font-size:16px
-    classDef att fill:#DDEBFA,stroke:#356AC3,color:#173B73,padding:32px,font-size:16px
-    classDef ffn fill:#FCE8E6,stroke:#B64232,color:#76291F,padding:32px,font-size:16px
-    classDef residual fill:#FFF3CD,stroke:#A87900,color:#624700,padding:32px,font-size:16px
-    class X,H,H2,Y,ADD1,ADD2 residual
-    class LN1,LN2 norm
+%%{init: {"themeVariables": {"fontSize": "16px"}, "flowchart": {"htmlLabels": true, "wrappingWidth": 260, "nodeSpacing": 28, "padding": 24}}}%%
+flowchart LR
+    X["입력 x<br/>(B,T,C)"] --> LN1["층 정규화 1<br/>u=LN₁(x)"]
+    LN1 --> MHA["마스크드 멀티헤드 어텐션<br/>Q=uW_Qᵀ · K=uW_Kᵀ<br/>V=uW_Vᵀ<br/>A=softmax(QKᵀ/sqrt(d)+M)<br/>Z=Dropout(A)V<br/>m=Concat(Z)W_Oᵀ+b_O<br/>(B,T,C)"]
+    MHA --> DA["Dropout<br/>(B,T,C)"] --> ADD1(("+"))
+    X -. "숏컷 x" .-> ADD1
+    ADD1 --> H["h=x+Dropout(m)<br/>(B,T,C)"]
+    classDef norm fill:#E8F0FE,stroke:#356AC3,color:#173B73,padding:24px,font-size:16px
+    classDef att fill:#DDEBFA,stroke:#356AC3,color:#173B73,padding:24px,font-size:16px
+    classDef residual fill:#FFF3CD,stroke:#A87900,color:#624700,padding:24px,font-size:16px
+    class X,H,ADD1 residual
+    class LN1 norm
     class MHA,DA att
+```
+
+`h`를 다음 가로 줄의 입력으로 사용한다.
+
+```mermaid
+%%{init: {"themeVariables": {"fontSize": "16px"}, "flowchart": {"htmlLabels": true, "wrappingWidth": 260, "nodeSpacing": 28, "padding": 24}}}%%
+flowchart LR
+    H["입력 h<br/>(B,T,C)"] --> LN2["층 정규화 2<br/>v=LN₂(h)"]
+    LN2 --> FFN["피드 포워드<br/>z₁=vW₁ᵀ+b₁ · C→4C<br/>GELU(z₁) · (B,T,4C)<br/>f=GELU(z₁)W₂ᵀ+b₂<br/>4C→C · (B,T,C)"]
+    FFN --> DF["Dropout<br/>(B,T,C)"] --> ADD2(("+"))
+    H -. "숏컷 h" .-> ADD2
+    ADD2 --> Y["블록 출력 y<br/>y=h+Dropout(f)<br/>(B,T,C)"]
+    classDef norm fill:#E8F0FE,stroke:#356AC3,color:#173B73,padding:24px,font-size:16px
+    classDef ffn fill:#FCE8E6,stroke:#B64232,color:#76291F,padding:24px,font-size:16px
+    classDef residual fill:#FFF3CD,stroke:#A87900,color:#624700,padding:24px,font-size:16px
+    class H,Y,ADD2 residual
+    class LN2 norm
     class FFN,DF ffn
 ```
 
