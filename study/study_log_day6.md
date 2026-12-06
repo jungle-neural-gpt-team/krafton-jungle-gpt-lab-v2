@@ -5,15 +5,15 @@
 ### 한눈에 보기
 
 ```mermaid
-%%{init: {"themeVariables": {"fontSize": "18px"}, "flowchart": {"htmlLabels": true, "wrappingWidth": 360, "nodeSpacing": 42, "rankSpacing": 48, "padding": 36}}}%%
-flowchart TB
-    TXT["입력 텍스트"] --> TOK["텍스트 토큰화<br/>Tokenizer가 텍스트를 토큰 ID로 변환"] --> IDS["토큰 ID I<br/>(B,T)"]
-    IDS --> EMB["토큰 임베딩층<br/>E_tok[I] · 출력 (B,T,C)"]
-    POS["위치 임베딩층<br/>E_pos[0:T] · 출력 (T,C)"] --> SUM["임베딩 더하기<br/>X = E_tok[I] + E_pos<br/>(B,T,C)"]
+%%{init: {"themeVariables": {"fontSize": "16px"}, "flowchart": {"htmlLabels": true, "wrappingWidth": 320, "nodeSpacing": 34, "rankSpacing": 42, "padding": 32}}}%%
+flowchart LR
+    TXT["입력 텍스트<br/>↓<br/>텍스트 토큰화<br/>Tokenizer: 텍스트 → 토큰 ID"] --> IDS["토큰 ID I<br/>(B,T)"]
+    IDS --> EMB["토큰 임베딩층<br/>E_tok[I] · 표 (V,C)<br/>출력 (B,T,C)"]
+    POS["위치 임베딩층<br/>E_pos[0:T] · 표 (context_length,C)<br/>조회 결과 (T,C)"] --> SUM["임베딩 더하기<br/>X = E_tok[I] + E_pos<br/>(B,T,C)"]
     EMB --> SUM --> DROP["Dropout<br/>(B,T,C)"] --> BLOCK["TransformerBlock × N<br/>(B,T,C)"] --> FINAL["최종 LayerNorm<br/>(B,T,C)"] --> HEAD["선형 출력층<br/>logits = rW_outᵀ + b_out<br/>(B,T,V)"]
-    classDef data fill:#E1F5EE,stroke:#0F6E56,color:#085041,padding:36px,font-size:18px
-    classDef op fill:#F1EFE8,stroke:#5F5E5A,color:#444441,padding:36px,font-size:18px
-    classDef block fill:#DDEBFA,stroke:#356AC3,color:#173B73,padding:36px,font-size:18px
+    classDef data fill:#E1F5EE,stroke:#0F6E56,color:#085041,padding:32px,font-size:16px
+    classDef op fill:#F1EFE8,stroke:#5F5E5A,color:#444441,padding:32px,font-size:16px
+    classDef block fill:#DDEBFA,stroke:#356AC3,color:#173B73,padding:32px,font-size:16px
     class IDS,HEAD data
     class EMB,POS,SUM,DROP,FINAL op
     class BLOCK block
@@ -55,7 +55,7 @@ flowchart LR
     class FFN,DF ffn
 ```
 
-기호: `B`=배치 안 시퀀스 수, `T`=시퀀스당 토큰 위치 수, `C`=위치별 벡터 폭, `V`=어휘사전 크기, `H`=헤드 수, `d=C/H`. `M`은 미래 토큰을 가리는 마스크, 점선은 숏컷이다.
+기호: `B`=배치 안 시퀀스 수, `T`=시퀀스당 토큰 위치 수, `C`=위치별 벡터 폭, `V`=어휘사전 크기, `H`=헤드 수, `d=C/H`. `I`는 `(B,T)` 모양의 토큰 ID 입력 텐서다. `E_tok[I]`는 ID를 임베딩 표의 행 번호로 사용해 벡터를 조회한다. `M`은 미래 토큰을 가리는 마스크, 점선은 숏컷이다.
 
 어텐션 식에서 `M`은 미래 위치에 `−∞`를 더해 softmax 결과를 0으로 만드는 마스크다. `Z=A′V`는 각 헤드가 참고 비율 `A′`로 V 벡터들을 가중합한 결과이며 모양은 `(B,H,T,d)`다. `m`은 헤드 결과를 이어 붙인 뒤 `out_proj`를 적용한 어텐션 가지의 출력이며 모양은 `(B,T,C)`다.
 
