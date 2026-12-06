@@ -1,0 +1,28 @@
+{"time":"2026-12-06T15:03:17.63018+09:00","level":"INFO","msg":"wandb-core"}
+{"time":"2026-12-06T15:03:17.630254+09:00","level":"INFO","msg":"stream: starting","core version":"0.31.3"}
+{"time":"2026-12-06T15:03:17.630531+09:00","level":"INFO","msg":"stream: created new stream","id":"alyp0idp"}
+{"time":"2026-12-06T15:03:17.630552+09:00","level":"INFO","msg":"handler: started"}
+{"time":"2026-12-06T15:03:17.630703+09:00","level":"INFO","msg":"stream: started"}
+{"time":"2026-12-06T15:03:17.630723+09:00","level":"INFO","msg":"sender: started"}
+{"time":"2026-12-06T15:03:17.630707+09:00","level":"INFO","msg":"writer: started","stream_id":"alyp0idp"}
+{"time":"2026-12-06T15:03:18.253637+09:00","level":"ERROR","msg":"monitor: wandb-symon binary not found: wandb-symon not found in /opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/wandb/bin"}
+{"time":"2026-12-06T15:03:24.029654+09:00","level":"INFO","msg":"filestream: sending request","total_files":0,"uploaded_len":1}
+{"time":"2026-12-06T15:03:24.443279+09:00","level":"INFO","msg":"filestream: request sent","status":"200 OK"}
+{"time":"2026-12-06T15:03:39.03082+09:00","level":"INFO","msg":"filestream: sending request","total_files":2,"history_offset":0,"history_lines":3,"uploaded_len":1}
+{"time":"2026-12-06T15:03:39.339167+09:00","level":"INFO","msg":"filestream: request sent","status":"200 OK"}
+{"time":"2026-12-06T15:03:54.030836+09:00","level":"INFO","msg":"filestream: sending request","total_files":3,"history_offset":3,"history_lines":3,"console_offset":0,"console_lines":11}
+{"time":"2026-12-06T15:03:54.331667+09:00","level":"INFO","msg":"filestream: request sent","status":"200 OK"}
+{"time":"2026-12-06T15:04:09.030878+09:00","level":"INFO","msg":"filestream: sending request","total_files":2,"history_offset":6,"history_lines":2}
+{"time":"2026-12-06T15:04:09.364206+09:00","level":"INFO","msg":"filestream: request sent","status":"200 OK"}
+{"time":"2026-12-06T15:04:24.030893+09:00","level":"INFO","msg":"filestream: sending request","total_files":2,"history_offset":8,"history_lines":3}
+{"time":"2026-12-06T15:04:24.416496+09:00","level":"INFO","msg":"filestream: request sent","status":"200 OK"}
+{"time":"2026-12-06T15:04:39.030612+09:00","level":"INFO","msg":"filestream: sending request","total_files":2,"history_offset":11,"history_lines":2}
+{"time":"2026-12-06T15:04:39.400735+09:00","level":"INFO","msg":"filestream: request sent","status":"200 OK"}
+{"time":"2026-12-06T15:04:48.981153+09:00","level":"INFO","msg":"fileTransfer: Close: file transfer manager closed"}
+{"time":"2026-12-06T15:04:48.982787+09:00","level":"INFO","msg":"filestream: sending request","total_files":3,"history_offset":13,"history_lines":3,"console_offset":11,"console_lines":11,"uploaded_len":3,"complete":true,"exit_code":0}
+{"time":"2026-12-06T15:04:49.2963+09:00","level":"INFO","msg":"filestream: request sent","status":"200 OK"}
+{"time":"2026-12-06T15:04:49.300133+09:00","level":"INFO","msg":"handler: operation stats","stats":{}}
+{"time":"2026-12-06T15:04:49.310793+09:00","level":"INFO","msg":"stream: finishing up"}
+{"time":"2026-12-06T15:04:49.310864+09:00","level":"INFO","msg":"handler: closed"}
+{"time":"2026-12-06T15:04:49.311088+09:00","level":"INFO","msg":"sender: closed"}
+{"time":"2026-12-06T15:04:49.311108+09:00","level":"INFO","msg":"stream: all finished"}

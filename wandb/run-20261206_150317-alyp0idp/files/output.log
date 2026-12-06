@@ -1,0 +1,22 @@
+Exception while exporting metrics
+Traceback (most recent call last):
+  File "/opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/opentelemetry/sdk/metrics/_internal/export/__init__.py", line 627, in _receive_metrics
+  File "/opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/wandb/analytics/opentelemetry/_exporters.py", line 43, in export
+  File "/opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/wandb/analytics/opentelemetry/opentelemetry_proxy.py", line 602, in _post
+  File "/opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/requests/sessions.py", line 712, in post
+  File "/opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/requests/sessions.py", line 651, in request
+  File "/opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/requests/sessions.py", line 784, in send
+  File "/opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/requests/adapters.py", line 668, in send
+  File "/opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/requests/adapters.py", line 332, in cert_verify
+OSError: Could not find a suitable TLS CA certificate bundle, invalid path: /opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/certifi/cacert.pem
+Exception while exporting metrics
+Traceback (most recent call last):
+  File "/opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/opentelemetry/sdk/metrics/_internal/export/__init__.py", line 627, in _receive_metrics
+  File "/opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/wandb/analytics/opentelemetry/_exporters.py", line 43, in export
+  File "/opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/wandb/analytics/opentelemetry/opentelemetry_proxy.py", line 602, in _post
+  File "/opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/requests/sessions.py", line 712, in post
+  File "/opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/requests/sessions.py", line 651, in request
+  File "/opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/requests/sessions.py", line 784, in send
+  File "/opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/requests/adapters.py", line 668, in send
+  File "/opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/requests/adapters.py", line 332, in cert_verify
+OSError: Could not find a suitable TLS CA certificate bundle, invalid path: /opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/certifi/cacert.pem

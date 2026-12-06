@@ -1,0 +1,20 @@
+{"time":"2026-12-06T15:00:43.658041+09:00","level":"INFO","msg":"wandb-core"}
+{"time":"2026-12-06T15:00:43.658278+09:00","level":"INFO","msg":"stream: starting","core version":"0.31.3"}
+{"time":"2026-12-06T15:00:43.658824+09:00","level":"INFO","msg":"stream: created new stream","id":"rzowgiac"}
+{"time":"2026-12-06T15:00:43.658856+09:00","level":"INFO","msg":"handler: started"}
+{"time":"2026-12-06T15:00:43.659021+09:00","level":"INFO","msg":"stream: started"}
+{"time":"2026-12-06T15:00:43.659039+09:00","level":"INFO","msg":"writer: started","stream_id":"rzowgiac"}
+{"time":"2026-12-06T15:00:43.659049+09:00","level":"INFO","msg":"sender: started"}
+{"time":"2026-12-06T15:00:44.229881+09:00","level":"ERROR","msg":"monitor: wandb-symon binary not found: wandb-symon not found in /opt/anaconda3/envs/gpt-lab/lib/python3.12/site-packages/wandb/bin"}
+{"time":"2026-12-06T15:00:45.370611+09:00","level":"INFO","msg":"filestream: sending request","total_files":1}
+{"time":"2026-12-06T15:00:45.805913+09:00","level":"INFO","msg":"filestream: request sent","status":"200 OK"}
+{"time":"2026-12-06T15:01:00.371791+09:00","level":"INFO","msg":"filestream: sending request","total_files":3,"history_offset":0,"history_lines":16,"console_offset":0,"console_lines":11,"uploaded_len":4}
+{"time":"2026-12-06T15:01:00.544309+09:00","level":"INFO","msg":"fileTransfer: Close: file transfer manager closed"}
+{"time":"2026-12-06T15:01:00.674395+09:00","level":"INFO","msg":"filestream: request sent","status":"200 OK"}
+{"time":"2026-12-06T15:01:00.674711+09:00","level":"INFO","msg":"filestream: sending request","total_files":0,"uploaded_len":1,"complete":true,"exit_code":0}
+{"time":"2026-12-06T15:01:00.980272+09:00","level":"INFO","msg":"filestream: request sent","status":"200 OK"}
+{"time":"2026-12-06T15:01:00.982901+09:00","level":"INFO","msg":"handler: operation stats","stats":{}}
+{"time":"2026-12-06T15:01:00.98726+09:00","level":"INFO","msg":"stream: finishing up"}
+{"time":"2026-12-06T15:01:00.987302+09:00","level":"INFO","msg":"handler: closed"}
+{"time":"2026-12-06T15:01:00.987577+09:00","level":"INFO","msg":"sender: closed"}
+{"time":"2026-12-06T15:01:00.98761+09:00","level":"INFO","msg":"stream: all finished"}

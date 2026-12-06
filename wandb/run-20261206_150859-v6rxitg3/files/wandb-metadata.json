@@ -1,0 +1,48 @@
+{
+  "os":  "macOS-26.2-arm64-arm-64bit",
+  "python":  "CPython 3.12.16",
+  "startedAt":  "2026-12-06T06:08:59.290794Z",
+  "args":  [
+    "--part",
+    "g",
+    "--seeds",
+    "0",
+    "--wandb"
+  ],
+  "program":  "/Users/velocitygoal/Desktop/jungle/minigpt/krafton-jungle-gpt-lab-v2/experiments/e4_2_heads.py",
+  "codePath":  "experiments/e4_2_heads.py",
+  "codePathLocal":  "experiments/e4_2_heads.py",
+  "git":  {
+    "remote":  "git@github.com:jungle-neural-gpt-team/krafton-jungle-gpt-lab-v2.git",
+    "commit":  "8cfed48fa876b5cbf35b70e0a7c11ca742d67c83"
+  },
+  "email":  "velocitygoal@gmail.com",
+  "root":  "/Users/velocitygoal/Desktop/jungle/minigpt/krafton-jungle-gpt-lab-v2",
+  "host":  "velocitygoalui-MacBookAir.local",
+  "executable":  "/opt/anaconda3/envs/gpt-lab/bin/python",
+  "cpu_count":  10,
+  "cpu_count_logical":  10,
+  "disk":  {
+    "/":  {
+      "total":  "245107195904",
+      "used":  "243508285440"
+    }
+  },
+  "memory":  {
+    "total":  "17179869184"
+  },
+  "cpu":  {
+    "model":  "Apple M4"
+  },
+  "apple":  {
+    "name":  "Apple M4",
+    "ecpuCores":  6,
+    "pcpuCores":  4,
+    "gpuCores":  8,
+    "memoryGb":  16,
+    "swapTotalBytes":  "4294967296",
+    "ramTotalBytes":  "17179869184",
+    "macModel":  "Mac16,12"
+  },
+  "writerId":  "01a249f8-4da0-7298-93e2-2eba9dd2e5f5"
+}
