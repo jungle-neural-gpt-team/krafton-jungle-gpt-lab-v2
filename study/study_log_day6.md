@@ -6,45 +6,54 @@
 
 ```mermaid
 %%{init: {"themeVariables": {"fontSize": "16px"}, "flowchart": {"htmlLabels": true, "wrappingWidth": 320, "nodeSpacing": 34, "rankSpacing": 42, "padding": 32}}}%%
-flowchart TB
-    TXT["입력 텍스트"] --> TOK["텍스트 토큰화<br/>Tokenizer → 토큰 ID"] --> IDS["토큰 ID I<br/>(B,T)"]
-    IDS --> TE["토큰 임베딩층<br/>E_tok[I] · 표 (V,C)<br/>출력 (B,T,C)"]
-    POS["위치 임베딩층<br/>E_pos[0:T]<br/>표 (context_length,C)<br/>조회 결과 (T,C)"] --> ADD_E["임베딩 더하기<br/>X = E_tok[I] + E_pos<br/>(B,T,C)"]
-    TE --> ADD_E --> DE["Dropout<br/>(B,T,C)"]
-
-    subgraph STACK["TransformerBlock × N · 아래 단계 묶음이 블록 하나 · 입출력 (B,T,C)"]
-      direction TB
-      X["블록 입력 x<br/>(B,T,C)"] --> LN1["층 정규화 1<br/>u = LN₁(x)<br/>(B,T,C)"]
-      LN1 --> MHA["마스크드 멀티헤드 어텐션<br/>Q=uW_Qᵀ, K=uW_Kᵀ, V=uW_Vᵀ<br/>A=softmax(QKᵀ/sqrt(d)+M)<br/>Z=Dropout(A)V<br/>m=Concat(Z)W_Oᵀ+b_O<br/>(B,T,C)"]
-      MHA --> DA["Dropout · 어텐션 출력<br/>(B,T,C)"] --> ADD1(("+"))
-      X -. "숏컷: x를 그대로 전달" .-> ADD1
-      ADD1 --> H["숏컷 덧셈 결과 h<br/>h = x + Dropout(m)<br/>(B,T,C)"]
-      H --> LN2["층 정규화 2<br/>v = LN₂(h)<br/>(B,T,C)"]
-      LN2 --> FFN["피드 포워드<br/>z₁=vW₁ᵀ+b₁ · C→4C<br/>GELU(z₁) · (B,T,4C)<br/>f=GELU(z₁)W₂ᵀ+b₂ · 4C→C<br/>(B,T,C)"]
-      FFN --> DF["Dropout · FFN 출력<br/>(B,T,C)"] --> ADD2(("+"))
-      H -. "숏컷: h를 그대로 전달" .-> ADD2
-      ADD2 --> Y["숏컷 덧셈 결과 y<br/>y = h + Dropout(f)<br/>(B,T,C)"]
-    end
-
-    DE --> X
-    Y --> FLN["최종 층 정규화<br/>(B,T,C)"]
-    FLN --> OUT["선형 출력층<br/>logits = rW_outᵀ+b_out<br/>C → V"]
-    OUT --> LOG["로짓<br/>(B,T,V) · 위치마다 V개 점수"]
-
+flowchart LR
+    TXT["입력 텍스트"] --> TOK["텍스트 토큰화<br/>Tokenizer → ID"] --> IDS["토큰 ID<br/>(B,T)"]
+    IDS --> EMB["토큰 임베딩층<br/>E_tok[I] · (B,T,C)"]
+    POS["위치 임베딩층<br/>E_pos[0:T] · (T,C)"] --> SUM["임베딩 더하기<br/>X=E_tok[I]+E_pos<br/>(B,T,C)"]
+    EMB --> SUM --> DROP["Dropout<br/>(B,T,C)"] --> BLOCK["TransformerBlock × N<br/>(B,T,C)"] --> FINAL["최종 LayerNorm<br/>(B,T,C)"] --> HEAD["선형 출력층<br/>logits=rW_outᵀ+b_out<br/>(B,T,V)"]
     classDef data fill:#E1F5EE,stroke:#0F6E56,color:#085041,padding:32px,font-size:16px
+    classDef op fill:#F1EFE8,stroke:#5F5E5A,color:#444441,padding:32px,font-size:16px
+    classDef block fill:#DDEBFA,stroke:#356AC3,color:#173B73,padding:32px,font-size:16px
+    class IDS,HEAD data
+    class EMB,POS,SUM,DROP,FINAL op
+    class BLOCK block
+```
+
+### TransformerBlock 하나: 두 가로 줄로 보기
+
+```mermaid
+%%{init: {"themeVariables": {"fontSize": "16px"}, "flowchart": {"htmlLabels": true, "wrappingWidth": 320, "nodeSpacing": 34, "rankSpacing": 48, "padding": 32}}}%%
+flowchart TB
+    subgraph ATT["첫 번째 가지 · 어텐션"]
+      direction LR
+      X["입력 x<br/>(B,T,C)"] --> LN1["층 정규화 1<br/>u=LN₁(x)"]
+      LN1 --> MHA["마스크드 멀티헤드 어텐션<br/>Q=uW_Qᵀ, K=uW_Kᵀ, V=uW_Vᵀ<br/>A=softmax(QKᵀ/sqrt(d)+M)<br/>Z=Dropout(A)V<br/>m=Concat(Z)W_Oᵀ+b_O<br/>(B,T,C)"]
+      MHA --> DA["Dropout<br/>(B,T,C)"] --> ADD1(("+"))
+      X -. "숏컷 x" .-> ADD1
+      ADD1 --> H["h=x+Dropout(m)<br/>(B,T,C)"]
+    end
+    subgraph FF["두 번째 가지 · FFN"]
+      direction LR
+      H2["입력 h<br/>(B,T,C)"] --> LN2["층 정규화 2<br/>v=LN₂(h)"]
+      LN2 --> FFN["피드 포워드<br/>z₁=vW₁ᵀ+b₁ · C→4C<br/>GELU(z₁)<br/>f=GELU(z₁)W₂ᵀ+b₂ · 4C→C<br/>(B,T,C)"]
+      FFN --> DF["Dropout<br/>(B,T,C)"] --> ADD2(("+"))
+      H2 -. "숏컷 h" .-> ADD2
+      ADD2 --> Y["출력 y=h+Dropout(f)<br/>(B,T,C)"]
+    end
+    H --> H2
     classDef norm fill:#E8F0FE,stroke:#356AC3,color:#173B73,padding:32px,font-size:16px
     classDef att fill:#DDEBFA,stroke:#356AC3,color:#173B73,padding:32px,font-size:16px
     classDef ffn fill:#FCE8E6,stroke:#B64232,color:#76291F,padding:32px,font-size:16px
     classDef residual fill:#FFF3CD,stroke:#A87900,color:#624700,padding:32px,font-size:16px
-    classDef default fill:#F1EFE8,stroke:#5F5E5A,color:#444441,padding:32px,font-size:16px
-    class IDS,LOG data
-    class LN1,LN2,FLN norm
+    class X,H,H2,Y,ADD1,ADD2 residual
+    class LN1,LN2 norm
     class MHA,DA att
     class FFN,DF ffn
-    class ADD1,ADD2,H,Y residual
 ```
 
 기호: `B`=배치 안 시퀀스 수, `T`=시퀀스당 토큰 위치 수, `C`=위치별 벡터 폭, `V`=어휘사전 크기, `H`=헤드 수, `d=C/H`. `M`은 미래 토큰을 가리는 마스크, 점선은 숏컷이다.
+
+어텐션 식에서 `M`은 미래 위치에 `−∞`를 더해 softmax 결과를 0으로 만드는 마스크다. `Z=A′V`는 각 헤드가 참고 비율 `A′`로 V 벡터들을 가중합한 결과이며 모양은 `(B,H,T,d)`다. `m`은 헤드 결과를 이어 붙인 뒤 `out_proj`를 적용한 어텐션 가지의 출력이며 모양은 `(B,T,C)`다.
 
 각 `Linear`는 PyTorch 기준 `input @ weight.T + bias`를 계산한다. 어텐션 softmax는 문맥 위치 `T`에 대한 참고 비율을 만들고, 출력층 로짓은 어휘 후보 `V`개의 점수다. 로짓은 확률이 아니며, 필요할 때 `V`축 softmax로 확률을 만든다.
 
