@@ -14,7 +14,7 @@ flowchart TB
 
     subgraph STACK["TransformerBlock × N · 각 블록의 입출력 (B,T,C)"]
       direction TB
-      X["블록 입력 x<br/>(B,T,C)"] --> LN1["사전 LayerNorm<br/>u = γ(x−μ)/√(σ²+ε)+β<br/>(B,T,C)"]
+      X["블록 입력 x<br/>(B,T,C)"] --> LN1["사전 LayerNorm<br/>u = LN₁(x)<br/>(B,T,C)"]
       LN1 --> QKV["헤드별 선형층<br/>Q = uW_Qᵀ<br/>K = uW_Kᵀ<br/>V = uW_Vᵀ<br/>(B,H,T,d), d=C/H"]
       QKV --> AT["마스크드 어텐션 점수<br/>A = softmax(QKᵀ/√d + M)<br/>A: (B,H,T,T)"]
       AT --> ADROP["어텐션 Dropout<br/>A′: (B,H,T,T)"]
@@ -24,7 +24,7 @@ flowchart TB
       WO --> DA["Dropout(m)<br/>(B,T,C)"] --> ADD1(("+"))
       X -. "숏컷 x" .-> ADD1
       ADD1 --> H["h = x + Dropout(m)<br/>(B,T,C)"]
-      H --> LN2["사전 LayerNorm<br/>v = γ(h−μ)/√(σ²+ε)+β<br/>(B,T,C)"]
+      H --> LN2["사전 LayerNorm<br/>v = LN₂(h)<br/>(B,T,C)"]
       LN2 --> W1["Linear 1<br/>z₁ = vW₁ᵀ + b₁<br/>C → 4C<br/>(B,T,4C)"]
       W1 --> GELU["GELU(z₁)<br/>각 칸에 적용<br/>(B,T,4C)"]
       GELU --> W2["Linear 2<br/>f = GELU(z₁)W₂ᵀ + b₂<br/>4C → C<br/>(B,T,C)"]
