@@ -5,26 +5,28 @@
 ### 한눈에 보기
 
 ```mermaid
-flowchart TB
+flowchart LR
     TXT["텍스트"] --> TOK["Tokenizer<br/>텍스트 → 토큰 ID"] --> IDS["토큰 ID I<br/>(B,T)"]
-    IDS --> TE["토큰 임베딩 조회<br/>E_tok[I]<br/>표 (V,C) → (B,T,C)"]
-    POS["위치 임베딩 조회<br/>E_pos[0:T]<br/>(T,C), 배치 B에 재사용"] --> ADD_E["X = E_tok[I] + E_pos<br/>(B,T,C)"]
+    IDS --> TE["토큰 임베딩 조회<br/>E_tok[I]<br/>표 (V,C)<br/>결과 (B,T,C)"]
+    POS["위치 임베딩 조회<br/>E_pos[0:T]<br/>표와 조회 결과 (T,C)<br/>배치 B에 재사용"] --> ADD_E["X = E_tok[I] + E_pos<br/>(B,T,C)"]
     TE --> ADD_E --> DE["임베딩 Dropout<br/>(B,T,C)"]
 
     subgraph STACK["TransformerBlock × N · 각 블록의 입출력 (B,T,C)"]
       direction TB
-      X["블록 입력 x<br/>(B,T,C)"] --> LN1["사전 정규화<br/>u = LN₁(x)<br/>(B,T,C)"]
-      LN1 --> QKV["헤드별 선형층<br/>Q=uW_Qᵀ, K=uW_Kᵀ, V=uW_Vᵀ<br/>(B,H,T,d), d=C/H"]
-      QKV --> AT["마스크드 어텐션<br/>A=softmax(QKᵀ/√d + M)<br/>A:(B,H,T,T), Z=AV:(B,H,T,d)"]
-      AT --> CAT["헤드 축 이어 붙이기<br/>Concat(Z₁,…,Z_H)<br/>(B,T,C)"]
-      CAT --> WO["out_proj<br/>m=Concat(Z)W_Oᵀ+b_O<br/>(B,T,C)"]
+      X["블록 입력 x<br/>(B,T,C)"] --> LN1["사전 LayerNorm<br/>u = γ(x−μ)/√(σ²+ε)+β<br/>(B,T,C)"]
+      LN1 --> QKV["헤드별 선형층<br/>Q = uW_Qᵀ<br/>K = uW_Kᵀ<br/>V = uW_Vᵀ<br/>(B,H,T,d), d=C/H"]
+      QKV --> AT["마스크드 어텐션 점수<br/>A = softmax(QKᵀ/√d + M)<br/>A: (B,H,T,T)"]
+      AT --> ADROP["어텐션 Dropout<br/>A′: (B,H,T,T)"]
+      ADROP --> AV["가중합<br/>Z = A′V<br/>(B,H,T,d)"]
+      AV --> CAT["헤드 축 이어 붙이기<br/>Concat(Z₁,…,Z_H)<br/>shape (B,T,C)"]
+      CAT --> WO["out_proj 선형층<br/>m = Concat(Z)W_Oᵀ + b_O<br/>shape (B,T,C)"]
       WO --> DA["Dropout(m)<br/>(B,T,C)"] --> ADD1(("+"))
       X -. "숏컷 x" .-> ADD1
       ADD1 --> H["h = x + Dropout(m)<br/>(B,T,C)"]
-      H --> LN2["사전 정규화<br/>v = LN₂(h)<br/>(B,T,C)"]
-      LN2 --> W1["Linear 1<br/>z₁=vW₁ᵀ+b₁<br/>C → 4C · (B,T,4C)"]
+      H --> LN2["사전 LayerNorm<br/>v = γ(h−μ)/√(σ²+ε)+β<br/>(B,T,C)"]
+      LN2 --> W1["Linear 1<br/>z₁ = vW₁ᵀ + b₁<br/>C → 4C<br/>(B,T,4C)"]
       W1 --> GELU["GELU(z₁)<br/>각 칸에 적용<br/>(B,T,4C)"]
-      GELU --> W2["Linear 2<br/>f=GELU(z₁)W₂ᵀ+b₂<br/>4C → C · (B,T,C)"]
+      GELU --> W2["Linear 2<br/>f = GELU(z₁)W₂ᵀ + b₂<br/>4C → C<br/>(B,T,C)"]
       W2 --> DF["Dropout(f)<br/>(B,T,C)"] --> ADD2(("+"))
       H -. "숏컷 h" .-> ADD2
       ADD2 --> Y["y = h + Dropout(f)<br/>(B,T,C)"]
@@ -32,18 +34,19 @@ flowchart TB
 
     DE --> X
     Y --> FLN["최종 LayerNorm<br/>(B,T,C)"]
-    FLN --> OUT["출력층 Linear<br/>logits = rW_outᵀ+b_out<br/>C → V"]
-    OUT --> LOG["로짓<br/>(B,T,V): 위치마다 V개 후보 점수"]
+    FLN --> OUT["출력층 Linear<br/>logits = rW_outᵀ + b_out<br/>C → V"]
+    OUT --> LOG["로짓 (B,T,V)<br/>위치마다 V개 후보 점수"]
     LOG -. "확률이 필요할 때 softmax over V" .-> PROB["다음 토큰 후보 확률<br/>(B,T,V)"]
 
-    classDef data fill:#E1F5EE,stroke:#0F6E56,color:#085041
-    classDef norm fill:#E8F0FE,stroke:#356AC3,color:#173B73
-    classDef att fill:#DDEBFA,stroke:#356AC3,color:#173B73
-    classDef ffn fill:#FCE8E6,stroke:#B64232,color:#76291F
-    classDef residual fill:#FFF3CD,stroke:#A87900,color:#624700
+    classDef data fill:#E1F5EE,stroke:#0F6E56,color:#085041,padding:18px,font-size:16px
+    classDef norm fill:#E8F0FE,stroke:#356AC3,color:#173B73,padding:18px,font-size:16px
+    classDef att fill:#DDEBFA,stroke:#356AC3,color:#173B73,padding:18px,font-size:16px
+    classDef ffn fill:#FCE8E6,stroke:#B64232,color:#76291F,padding:18px,font-size:16px
+    classDef residual fill:#FFF3CD,stroke:#A87900,color:#624700,padding:18px,font-size:16px
+    classDef default fill:#F1EFE8,stroke:#5F5E5A,color:#444441,padding:18px,font-size:16px
     class IDS,LOG,PROB data
     class LN1,LN2,FLN norm
-    class QKV,AT,CAT,WO att
+    class QKV,AT,ADROP,AV,CAT,WO att
     class W1,GELU,W2 ffn
     class ADD1,ADD2,H,Y residual
 ```
