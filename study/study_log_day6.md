@@ -568,6 +568,12 @@ in_idx (B,T) → tok_emb (B,T,C) + pos_emb (T,C)
 
 **행·열·shape 숫자 예시:** `vocab_size=6`, `context_length=4`, `C=3`이라고 하자. 토큰 표는 6행(ID 0~5)×3열(벡터 칸)이라 shape `(6,3)`. 위치 표는 4행(위치 0~3)×3열이라 `(4,3)`. 토큰 ID `[5,2]`는 토큰 표의 5번·2번 행을 뽑아 `(2,3)`을 만들고, 위치 번호 `[0,1]`은 위치 표의 0번·1번 행을 뽑아 `(2,3)`을 만든다. 두 결과를 더해 `(2,3)` 입력 벡터를 얻는다. 배치가 2개면 ID 모양은 `(2,2)`, 토큰 조회 결과는 `(2,2,3)`, 위치 결과 `(2,3)`는 두 시퀀스에 브로드캐스트되어 최종 `(2,2,3)`이 된다. 행은 어떤 토큰/위치인지, 열은 그 벡터의 임베딩 숫자 C개를 뜻한다.
 
+**Q. T와 vocab_size로 epoch 수를 계산하나?** 아니다. `T`는 **한 학습 시퀀스 안의 토큰 수**이고 `vocab_size=V`는 가능한 토큰 종류 수다. epoch은 전체 학습 데이터의 시퀀스 예제를 한 번씩 처리하는 단위다. 학습 예제가 100개, batch size `B=10`이면 보통 10 step이 한 epoch이다. 원문 토큰 스트림에서 예제를 창으로 만들면 예제 수는 토큰 데이터 길이, context length, stride에 따라 정해진다. V는 출력 후보 수를 정하며 epoch 계산에 나누는 수가 아니다.
+
+**Q. 학습 데이터에 후보 토큰이 안 나왔는데도 왜 V개 점수를 내나?** 마지막 출력층이 `Linear(C→V)`라서 hidden 벡터 하나에 출력층 가중치의 V개 행을 모두 적용한다. 식은 위치 t에서 `logits_t = h_t @ W_out.T`이며 shape는 `(C)@(C,V)→(V,)`다. 각 행은 tokenizer의 토큰 ID 후보 하나에 대응하므로, 그 토큰 ID가 현재 입력 시퀀스에 등장했는지와 관계없이 점수가 계산된다. cross entropy는 실제 다음 토큰 ID를 정답으로 삼고 V개 점수 전체를 비교한다. 학습 데이터에 드문/없는 토큰은 정답으로 배울 기회가 적어 품질이 낮을 수 있지만 출력층 shape는 여전히 V다. 이는 어텐션 가중치(T개 문맥 위치 사이 비율)와 다른 계산이다. 어텐션은 입력 문맥 위치를 섞고, 출력 Linear는 각 hidden 벡터를 V개 후보 점수로 투영한다.
+
+**Q. 입력에 안 나온 토큰의 행은 언제 생기며, 출력 점수는 비율인가?** 모델 초기화 때 `nn.Embedding(V,C)`와 출력 `Linear(C,V)`는 설정의 V를 보고 V개 행/출력 칸을 만든다. 입력 ID 조회는 그중 실제 입력에 나타난 임베딩 행만 읽지만, 출력층은 hidden `h(C)`와 모든 후보의 출력 행을 곱해 V개 logits를 한 번에 계산한다. 예를 들어 `h`가 2칸이고 V=4면, 출력 가중치 `(4,2)`의 네 행과 내적해 점수 4개를 낸다. 현재 입력에 토큰 3이 없어도 3번 출력 행은 이미 존재한다. 이 값은 **비율이 아니라 softmax 전 logits**다. 학습 loss의 cross entropy가 정답 ID와 비교하며 내부 정규화를 하고, 생성 sampling 때는 softmax로 확률을 만들 수 있다. 어텐션의 softmax 가중치와 혼동하지 않는다.
+
 **주요 헷갈림 정리:** `torch.randn(shape)`은 해당 모양의 평균 0·표준편차 1 정규분포 난수 텐서를 만든다(입력 예시/초깃값 실험에 사용). batch size B는 동시에 넣는 시퀀스 수, T는 시퀀스의 토큰 수(입력 길이)다. 시퀀스-to-시퀀스는 낡은 모델만의 말이 아니라 입력 위치마다 대응하는 출력 위치가 있는 일반적 형식이다. GPT 블록은 시퀀스 하나를 대표하는 전역 벡터 하나가 아니라 위치별 contextualized representation `(B,T,C)`를 출력한다.
 
 ### 자가 점검 답에서 보완한 점
@@ -591,3 +597,20 @@ in_idx (B,T) → tok_emb (B,T,C) + pos_emb (T,C)
 3. **기록 지표:** validation loss(주 지표), train loss와 train–validation gap(과적합 확인), 처리한 토큰 수와 ms/step(비용). 같은 split, tokenizer, context, batch size, optimizer, learning rate, dropout, step 수를 유지한다.
 
 결과 해석: 같은 블록 안에서 4헤드의 val loss가 no-attention보다 낮으면 “이 데이터·설정에서 블록 안 어텐션이 도움이 됐다”고 말한다. Day 5 MHA-only와 full block의 차이는 구조 여러 개가 함께 바뀌므로, 그 차이만으로 숏컷 또는 FFN 하나의 효과라고 단정하지 않는다. 기존 `experiments/e4_2_heads.py --arch block`은 2블록 비교 구조지만 `--part 2`는 헤드 1/2/4/8/16 전체 sweep이므로, 4헤드 한 조건만 시험하려면 작은 focused runner/part를 별도로 마련하는 편이 목적에 맞다.
+
+### 축·배치 정규화·hidden 표현 추가 설명
+
+```text
+B = batch: 동시에 처리하는 독립 입력 시퀀스 수
+T = sequence length: 시퀀스 하나의 토큰 위치 수
+C = embedding/hidden width: 토큰 위치마다 있는 특징 숫자 수
+N = n_layers: 입력을 차례로 통과하는 TransformerBlock 수(깊이)
+```
+
+`(B,T,C)`에서 LayerNorm은 각 `(b,t)`마다 C개 숫자를 모아 통계 낸다. 일반적인 BatchNorm1d 시퀀스 적용은 입력을 `(B,C,T)`로 두고 C별 평균·분산을 B와 T 축에 걸쳐 낸다. 예를 들어 어떤 feature의 값이 시퀀스 A에서 2, 시퀀스 B에서 4, 시퀀스 C에서 10이면 BatchNorm의 그 feature 통계에 세 값이 모두 들어간다. B를 다른 값으로 바꾸면 A의 정규화 결과도 바뀔 수 있다. LayerNorm은 A의 토큰 벡터 C개만 사용하므로 B·다른 시퀀스에 영향받지 않는다. 이는 통계 계산 축의 차이지, 배치 정규화가 12블록을 반복한다는 뜻이 아니다. 각 BN/LN 모듈이 실행될 때 그 축으로 계산하고, N은 블록의 직렬 깊이다.
+
+**용어 재확인:** hidden vector/state는 모델 내부의 입력별 활성값(예: 한 위치의 C개 표현 숫자)이지 별도 임베딩 표도, 고정 파라미터도 아니다. 토큰 임베딩은 ID로 표 `E(V,C)`의 행을 조회한다. 출력 projection도 `E`와 같은 모양의 행렬을 쓸 수 있는데, 각 hidden `h(C)`와 각 토큰 행의 내적을 계산해 V개 점수를 내므로 `h @ E.T`가 된다. GPT-2는 입력 임베딩과 출력 head의 이 가중치를 공유(weight tying)한다. 같은 모양이라고 자동 공유되는 것은 아니며, 과제 코드처럼 별도 Linear를 선언하면 별도 파라미터다.
+
+**이 프로젝트의 Dropout 위치:** 임베딩 합 뒤 `drop_emb`; MHA 내부에서 softmax attention weights 뒤, `weights @ V` 전의 attention dropout; 그리고 MHA 출력·FFN 출력 각각을 숏컷 더하기 전에 `drop_shortcut`. 이 GPTModel 흐름에는 `final_norm`과 출력 Linear 사이에 별도 dropout을 두지 않는다. `drop_shortcut`은 identity 입력 경로를 끄지 않는다.
+
+**그래디언트 말뜻:** 역전파가 손실에서 출발해 연쇄법칙으로 각 파라미터의 미분값을 계산해 앞 단계로 전달하는 것을 “그래디언트가 흐른다”고 비유한다. 각 층의 weight matrix 원소마다 `∂loss/∂weight`가 하나씩 생긴다. 3×3 예시라면 9개 숫자의 절댓값 평균을 내 층별 크기를 한 숫자로 요약한다. `print_grad`는 이 요약을 보여주며, 실제 파라미터 업데이트량은 learning rate·optimizer 상태 등도 반영한 뒤 정해진다.
