@@ -5,7 +5,7 @@
 ### 한눈에 보기
 
 ```mermaid
-%%{init: {"themeVariables": {"fontSize": "16px"}, "flowchart": {"htmlLabels": true, "nodeSpacing": 34, "rankSpacing": 42}}}%%
+%%{init: {"themeVariables": {"fontSize": "16px"}, "flowchart": {"htmlLabels": true, "wrappingWidth": 320, "nodeSpacing": 34, "rankSpacing": 42, "padding": 32}}}%%
 flowchart TB
     TXT["입력 텍스트"] --> TOK["텍스트 토큰화<br/>Tokenizer → 토큰 ID"] --> IDS["토큰 ID I<br/>(B,T)"]
     IDS --> TE["토큰 임베딩 조회<br/>E_tok[I] · 표 (V,C)"]
@@ -39,12 +39,12 @@ flowchart TB
     FLN --> OUT["선형 출력층<br/>logits = rW_outᵀ+b_out<br/>C → V"]
     OUT --> LOG["로짓<br/>(B,T,V) · 위치마다 V개 점수"]
 
-    classDef data fill:#E1F5EE,stroke:#0F6E56,color:#085041,padding:18px,font-size:16px
-    classDef norm fill:#E8F0FE,stroke:#356AC3,color:#173B73,padding:18px,font-size:16px
-    classDef att fill:#DDEBFA,stroke:#356AC3,color:#173B73,padding:18px,font-size:16px
-    classDef ffn fill:#FCE8E6,stroke:#B64232,color:#76291F,padding:18px,font-size:16px
-    classDef residual fill:#FFF3CD,stroke:#A87900,color:#624700,padding:18px,font-size:16px
-    classDef default fill:#F1EFE8,stroke:#5F5E5A,color:#444441,padding:18px,font-size:16px
+    classDef data fill:#E1F5EE,stroke:#0F6E56,color:#085041,padding:32px,font-size:16px
+    classDef norm fill:#E8F0FE,stroke:#356AC3,color:#173B73,padding:32px,font-size:16px
+    classDef att fill:#DDEBFA,stroke:#356AC3,color:#173B73,padding:32px,font-size:16px
+    classDef ffn fill:#FCE8E6,stroke:#B64232,color:#76291F,padding:32px,font-size:16px
+    classDef residual fill:#FFF3CD,stroke:#A87900,color:#624700,padding:32px,font-size:16px
+    classDef default fill:#F1EFE8,stroke:#5F5E5A,color:#444441,padding:32px,font-size:16px
     class IDS,LOG data
     class LN1,LN2,FLN norm
     class QKV,SCORE,AT,ADROP,AV,CAT,WO,DA att
