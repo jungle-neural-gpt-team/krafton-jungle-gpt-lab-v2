@@ -12,12 +12,14 @@
 | Day 5 | [헤드 수와 입력 길이에 따른 가중치 크기](day05/head_attention_report.md#실험-2--헤드-수와-입력-길이가-가중치-크기에-미치는-영향) | `python -m experiments.day05.head_attention_size` |
 | Day 6 | [LayerNorm의 평균과 표준편차가 어텐션에 미치는 영향](day06/layernorm_attention_report.md) | `python -m experiments.day06.layernorm_attention` |
 | Day 6 | [FeedForward의 GELU와 TransformerBlock의 잔차 연결](day06/block_components_report.md) | `python -m experiments.day06.block_components` |
+| Day 7 | [GPT 사전 학습 검증, Smoke·Light 규모 비교와 에폭 비교](day07/pretraining_report.md) | `python -m experiments.day07.pretraining` |
+| Day 7 | [직접 학습한 Smoke 체크포인트의 검증 loss와 한글 생성](day07/pretraining_report.md#e2--같은-smoke-모델의-1에폭과-3에폭-비교) | `python -m experiments.day07.compare_checkpoints` |
 
 ## 다음 단계의 실험 계획
 
 | 실험 | 실행 단계 | 바꿀 값과 고정할 조건 | 측정 |
 |---|---|---|---|
-| **E1 · 모델 규모** | Day 7 Smoke, Day 8 Light | 과제의 두 기본 설정을 사용한다. 데이터 양·어휘·입력 길이와 모델 설정을 각각 기록한다. | 학습 시간, 파라미터 수, train·validation loss 추이 |
+| **E1 · 모델 규모** | Day 7의 1에폭 규모 비교, Day 8의 Light 기본 실행 | 과제의 두 기본 모델 설정을 사용한다. 데이터 양·어휘·입력 길이와 모델 설정을 각각 기록한다. | 학습 시간, 파라미터 수, train·validation loss 추이 |
 | **E2 · 학습 길이** | Day 7 GPT 학습 후 | 한 규모 안에서 epoch 수만 바꾸고 모델 초기화, 데이터, batch size, 학습률을 맞춘다. | step별 train·validation loss, 총 학습 시간 |
 | **E3 · 감성 분류 미세 튜닝 범위** | Day 8 분류 연결 후 | 마지막 Block·정규화 층·분류 head만 학습하는 경우와 전체 학습을 비교한다. 사전 학습 가중치, head 초기화, 데이터 분할을 맞춘다. | 학습 가능한 파라미터 수, 학습 시간, validation loss·정확도 |
 
