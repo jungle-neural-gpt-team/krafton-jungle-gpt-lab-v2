@@ -27,20 +27,21 @@ def token_ids_to_text(token_ids, tokenizer):
 
 def calc_loss_batch(input_batch, target_batch, model, device):
     """
-    TODO (2줄): 한 batch의 next-token cross entropy를 계산합니다.  (교재 5.1.2)
+    한 batch의 next-token cross entropy를 계산합니다.  (교재 5.1.2)
 
         logits  (B, T, vocab_size) = model(input_batch)
         target  (B, T)
 
     F.cross_entropy는 (N, 클래스 수) 점수와 (N,) 정답을 기대합니다.
-    (B, T, V) logits와 (B, T) target을 이 모양에 맞추는 방법을 생각해 보세요.
+    logits와 target의 배치 및 위치 차원을 같은 순서로 펼칩니다.
     logits에는 softmax를 적용하지 않고 그대로 넘깁니다.
 
     검증 팁: 학습 전 loss는 ln(vocab_size)에 가까워야 합니다.
              vocab_size=200이면 ln(200) ≈ 5.3. 크게 다르면 펼치는 순서를 의심하세요.
     """
     input_batch, target_batch = input_batch.to(device), target_batch.to(device)
-    raise NotImplementedError("calc_loss_batch를 구현하세요.")
+    logits = model(input_batch)
+    return torch.nn.functional.cross_entropy(logits.flatten(0, 1), target_batch.flatten())
 
 
 def calc_loss_loader(data_loader, model, device, num_batches=None):
