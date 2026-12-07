@@ -1,0 +1,92 @@
+[seed] 기준 설정을 seed만 바꿔 3번
+  seed 123: val 5.416
+  seed 456: val 5.424
+  seed 789: val 5.415
+  흔들림(최대-최소) = 0.010  → 이보다 작은 차이는 '차이 없음'
+  -> day7_seed.png
+[E1] Smoke(vocab 300, context 32) vs Light(vocab 1000, context 64)
+  Smoke: step 840에서 글자당 val 4.959 | 5 epoch = 3390 step
+  Smoke: 파라미터 476,928 | token/글자 1.75 | val loss(token당) 2.492 | 글자당 4.372 | 시작 token당 5.85 (ln V = 5.70)
+     생성: '이 영화는 영화\n시어면 영화를 영화를 영화\n시�'
+  Light: step 800에서 글자당 val 4.506 | 5 epoch = 800 step
+  Light: 파라미터 660,224 | token/글자 0.83 | val loss(token당) 5.416 | 글자당 4.506 | 시작 token당 7.08 (ln V = 6.91)
+     생성: '이 영화는 계속 OOO�이 아깝리가 ㅄ\n한다\n이는 계속 OO는 이야기가 '
+  -> day7_e1_scale.png
+[E2] 20 epoch 한 번 학습, epoch마다 끊어 보기
+  val 최저 4.795 @ epoch 16.0 | 마지막 train 3.731, val 4.805
+   epoch 5: train 5.214  val 5.416  차이 0.203
+   epoch 10: train 4.389  val 4.896  차이 0.507
+   epoch 15: train 4.013  val 4.802  차이 0.789
+   epoch 20: train 3.731  val 4.805  차이 1.074
+     생성: '이 영화는지루스럽게 봤지만, 그리고 이야기가 있는거지고 싶은 영화. 이 영화를 보는게 없는거 같'
+  -> day7_e2_epochs.png
+[E5] context 64 vs 128 (같은 5 epoch = 같은 학습 token 수)
+  context 64: val 5.416 | step 수 800 | 1 step 34.3ms
+  context 128: val 5.962 | step 수 400 | 1 step 73.8ms
+  -> day7_e5_context.png
+[E6] stride 64 / 32 / 16 (같은 step 수)
+  stride 64 (겹침 0%): train 5.214 val 5.416 차이 0.203 | 샘플 1280개, 지난 epoch 5.0
+  stride 32 (겹침 50%): train 5.285 val 5.428 차이 0.143 | 샘플 2560개, 지난 epoch 2.5
+  stride 16 (겹침 75%): train 5.294 val 5.427 차이 0.134 | 샘플 5128개, 지난 epoch 1.2
+  -> day7_e6_stride.png
+[E7] emb_dim 64 / 128 / 192
+  emb 64: 파라미터 231,808 | val 6.121 | 1 step 21.5ms
+  emb 128: 파라미터 660,224 | val 5.416 | 1 step 35.9ms
+  emb 192: 파라미터 1,285,248 | val 5.016 | 1 step 54.0ms
+  -> day7_e7_emb.png
+[E8] batch 8 vs 16 (같은 학습 token 수)
+  batch 8: val 5.416 | step 800 | 1 step 37.6ms
+  batch 16: val 5.891 | step 400 | 1 step 87.6ms
+  -> day7_e8_batch.png
+[B2] 드롭아웃 0 vs 0.1, 학습 텍스트 약 2만 자, 30 epoch
+  드롭아웃 0: val 최저 5.832 @ epoch 20.0 → 마지막 6.149 (올라간 양 0.316) | 마지막 train 2.315
+  드롭아웃 0.1: val 최저 5.716 @ epoch 27.5 → 마지막 5.731 (올라간 양 0.015) | 마지막 train 3.243
+  -> day7_b2_dropout.png
+[그리드] 드롭아웃 0 / 0.1 / 0.2 / 0.3 (10만 자)
+  드롭아웃 0: val 5.263
+  드롭아웃 0.1: val 5.416
+  드롭아웃 0.2: val 5.606
+  드롭아웃 0.3: val 5.787
+  -> day7_grid_dropout.png
+[C] 코잘 마스크 켬 vs 끔
+  마스크 켬: train 5.214 val 5.416
+     생성: '이 영화는 계속 OOO�이 아깝리가 ㅄ\n한다\n이는 계속 OO는 이야기가 '
+  마스크 끔: train 4.118 val 4.277
+     생성: '이 영화는이는이이이이이이이이이이이이이이이이이이이이이이이이이이이이'
+  -> day7_c_mask.png
+[D] 어텐션 가중치 히트맵 (블록 1, 헤드 4개 평균), 학습 전 vs 후
+  학습 전: 행마다 가장 진한 칸의 평균 0.262
+  학습 후 (5 epoch): 행마다 가장 진한 칸의 평균 0.302
+  -> day7_d_heatmap.png
+[H] 헤드 1 / 2 / 4
+  헤드 1: val 5.419 | 파라미터 660,224
+  헤드 2: val 5.417 | 파라미터 660,224
+  헤드 4: val 5.416 | 파라미터 660,224
+  -> day7_h_heads.png
+[S] 10 epoch 연속 vs 5 epoch 후 이어서 학습
+  멈추지 않고 10 epoch: 마지막 val 4.902 | 이어서 첫 20 step batch loss 평균 5.317
+  체크포인트: 모델 + 옵티마이저 상태: 마지막 val 4.904 | 이어서 첫 20 step batch loss 평균 5.295
+  체크포인트: 모델만 (새 AdamW): 마지막 val 4.946 | 이어서 첫 20 step batch loss 평균 5.300
+  -> day7_s_resume.png
+[W] 가중치 따로 vs 묶기
+  따로: 파라미터 660,224 | 시작 val 7.08 | 마지막 val 5.416
+  묶기 (임베딩 초기값): 파라미터 532,224 | 시작 val 87.67 | 마지막 val 6.427
+  묶기 (출력 층 초기값): 파라미터 532,224 | 시작 val 7.07 | 마지막 val 6.261
+  -> day7_w_tie.png
+[L] 학습률 1e-4 / 3e-4 / 1e-3
+  lr 1e-4: train 6.216 val 6.215
+  lr 3e-4 (기준): train 5.214 val 5.416
+  lr 1e-3: train 4.108 val 4.791
+  -> day7_l_lr.png
+[O] AdamW vs SGD
+  AdamW lr 3e-4: val 5.416 | 바뀐 비율 tok_emb 0.0531 pos_emb 0.0547 blocks 0.3908 out_head 0.6739
+  AdamW lr 1e-3: val 4.791 | 바뀐 비율 tok_emb 0.1367 pos_emb 0.1632 blocks 0.7978 out_head 1.2654
+  SGD lr 0.01: val 6.759 | 바뀐 비율 tok_emb 0.0001 pos_emb 0.0004 blocks 0.0293 out_head 0.0557
+  SGD lr 0.1: val 6.174 | 바뀐 비율 tok_emb 0.0005 pos_emb 0.0012 blocks 0.0725 out_head 0.2675
+  SGD lr 1.0: val 4.972 | 바뀐 비율 tok_emb 0.0116 pos_emb 0.0327 blocks 0.5556 out_head 1.3599
+  SGD+모멘텀 lr 0.01: val 6.170 | 바뀐 비율 tok_emb 0.0005 pos_emb 0.0012 blocks 0.0735 out_head 0.2714
+  SGD+모멘텀 lr 0.1: val 4.983 | 바뀐 비율 tok_emb 0.0115 pos_emb 0.0319 blocks 0.5435 out_head 1.3603
+  가장 좋은 SGD: SGD lr 1.0 (val 4.972)
+  AdamW lr 1e-3: 임베딩 행 변화 | 10번 이하 나온 token 49개 평균 1.1797 | 500번 이상 18개 평균 1.2394 | 비율 0.95
+  SGD lr 1.0: 임베딩 행 변화 | 10번 이하 나온 token 49개 평균 0.0227 | 500번 이상 18개 평균 0.2688 | 비율 0.08
+  -> day7_o_optimizer.png
