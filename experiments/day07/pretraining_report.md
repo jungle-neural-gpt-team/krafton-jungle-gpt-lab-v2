@@ -116,7 +116,3 @@ python -m experiments.day07.compare_checkpoints
 ```bash
 python -m experiments.day07.compare_checkpoints data/smoke_ckpt.pth data/smoke_ckpt_10ep.pth
 ```
-
-## 실행 및 AI 사용 기록
-
-사용자가 VS Code에서 Day 7 노트북을 직접 실행하고, 같은 설정으로 Smoke 1·3·10에폭을 학습했다. 현재 변경의 `GPTModel.forward`, `generate_text_simple`, `calc_loss_batch` 전체 구현은 Codex가 작성했다. Codex는 보조 실험, 체크포인트 평가, 보고서 정리에도 사용했다. 과제의 직접 구현 및 AI 사용 기록 기준은 [저장소 README](../../README.md#ai-활용)와 [제출 보고서 양식](../../REPORT.md)에 있다.
