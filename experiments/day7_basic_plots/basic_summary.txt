@@ -1,0 +1,114 @@
+[seed] Basic 기준 설정을 seed만 바꿔 3번
+  seed 123: val 6.318
+  seed 456: val 6.348
+  seed 789: val 6.396
+  흔들림(최대-최소) = 0.078
+  -> basic_seed.png
+[E1] Light(vocab 1000, ctx 64, 10만 자, 66만 파라미터) vs Basic(vocab 3000, ctx 128, 138만 자, 295만 파라미터)
+  Light: 리뷰당 평균 token 30.2 | context 64 안에 들어가는 리뷰 89.7%
+  Basic: 리뷰당 평균 token 21.4 | context 128 안에 들어가는 리뷰 100.0%
+  예시 '1편에 비해서는 떨어지는 개연성과 완성도.' → Light 19개: ['1', '편', '에', ' 비', '해서', '는', ' �', '�', '어', '지는', ' 개', '연', '성', '과', ' �', '�', '성', '도', '.']
+  예시 '1편에 비해서는 떨어지는 개연성과 완성도.' → Basic 12개: ['1', '편', '에 비', '해서', '는', ' 떨어', '지는', ' 개연성', '과', ' 완', '성도', '.']
+  Light: 글자 1개당 token 0.832 (val)
+  Basic: 글자 1개당 token 0.588 (val)
+  Light: 파라미터 660,224 | val loss(token당) 5.416 | 글자당 4.506 | step 800 | 학습 token 409,600
+     생성: '이 영화는 계속 OOO�이 아깝리가 ㅄ\n한다\n이는 계속 OO는 이야기가 '
+  Basic: 파라미터 2,954,112 | val loss(token당) 6.318 | 글자당 3.716 | step 784 | 학습 token 1,605,632
+     생성: '이 영화는 보아가\n재미는 이리다 진짜 이하다..그라. 이뚱한 느낌. 이�고 이어진'
+  -> basic_e1_light_vs_basic.png
+[E2] 10 epoch 한 번 학습 (Basic 기준은 2 epoch)
+  val 최저 5.470 @ epoch 10.0 | 마지막 train 5.012, val 5.470
+   epoch 2: train 6.227  val 6.318  차이 0.091
+   epoch 4: train 5.546  val 5.725  차이 0.179
+   epoch 6: train 5.300  val 5.569  차이 0.269
+   epoch 8: train 5.140  val 5.501  차이 0.361
+   epoch 10: train 5.012  val 5.470  차이 0.458
+     생성: '이 영화는 처음으로 가득한 이야기. 그리고 그 자체.ㅡ.ㅡ.ㅡ.ㅡ.ㅡ.ㅡ.ㅡ.ㅡ.ㅡ.ㅡ'
+  -> basic_e2_epochs.png
+[E5] context 128 (기준) vs 64, 같은 2 epoch
+  context 128: val 6.318 | step 784 | GPU 47초
+  context 64: val 5.885 | step 1570 | GPU 76초
+  -> basic_e5_context.png
+[E6] stride 128 / 64 / 32 (같은 step 수)
+  stride 128 (겹침 0%): train 6.227 val 6.318 차이 0.091 | 지난 epoch 2.00
+  stride 64 (겹침 50%): train 6.235 val 6.308 차이 0.073 | 지난 epoch 1.00
+  stride 32 (겹침 75%): train 6.231 val 6.307 차이 0.076 | 지난 epoch 0.50
+  -> basic_e6_stride.png
+[E7] emb_dim 96 / 192 / 288
+  emb 96: 파라미터 1,034,688 | val 7.228 | GPU 40초(평가 포함)
+  emb 192: 파라미터 2,954,112 | val 6.318 | GPU 47초(평가 포함)
+  emb 288: 파라미터 5,758,272 | val 5.896 | GPU 58초(평가 포함)
+  -> basic_e7_emb.png
+[E8] batch 8 / 16 / 32 (같은 학습 token 수)
+  batch 8: val 5.958 | step 1570
+  batch 16: val 6.318 | step 784
+  batch 32: val 6.959 | step 392
+  -> basic_e8_batch.png
+[B2] 드롭아웃 0 vs 0.1, 학습 token 24,000개(약 4만 자), 40 epoch
+  드롭아웃 0: val 최저 7.332 @ epoch 19.0 → 마지막 7.789 (올라간 양 0.457) | 마지막 train 1.709
+  드롭아웃 0.1: val 최저 7.328 @ epoch 23.0 → 마지막 7.514 (올라간 양 0.186) | 마지막 train 3.150
+  -> basic_b2_dropout.png
+[그리드] 드롭아웃 0 / 0.1 / 0.2 / 0.3 (전체 데이터, 2 epoch)
+  드롭아웃 0: val 6.133
+  드롭아웃 0.1: val 6.318
+  드롭아웃 0.2: val 6.545
+  드롭아웃 0.3: val 6.806
+  -> basic_grid_dropout.png
+[C] 코잘 마스크 켬 vs 끔
+  마스크 켬: train 6.227 val 6.318
+     생성: '이 영화는 보아가\n재미는 이리다 진짜 이하다..그라. 이뚱한 느낌. 이�고 이어진'
+  마스크 끔: train 3.675 val 3.735
+     생성: '이 영화는이이이이이이이이이이이이이이이이이이이이이이이이이이이이이이'
+  -> basic_c_mask.png
+[D] 어텐션 가중치 히트맵 (블록 1, 헤드 6개 평균), 학습 전 vs 후
+  학습 전: token 8개 ['이', ' 영화', ' 정말', ' 재밌', '다', ' 배우', ' 연기도', ' 좋고'] | 행마다 가장 진한 칸의 평균 0.280
+  학습 후 (2 epoch): token 8개 ['이', ' 영화', ' 정말', ' 재밌', '다', ' 배우', ' 연기도', ' 좋고'] | 행마다 가장 진한 칸의 평균 0.378
+  -> basic_d_heatmap.png
+[H] 헤드 1 / 2 / 3 / 6
+  헤드 1: val 6.320 | 파라미터 2,954,112
+  헤드 2: val 6.322 | 파라미터 2,954,112
+  헤드 3: val 6.322 | 파라미터 2,954,112
+  헤드 6: val 6.318 | 파라미터 2,954,112
+  -> basic_h_heads.png
+[S] 4 epoch 연속 vs 2 epoch 후 이어서 학습
+  멈추지 않고 4 epoch: 마지막 val 5.726 | 이어서 첫 20 step batch loss 평균 6.340
+  체크포인트: 모델 + 옵티마이저 상태: 마지막 val 5.727 | 이어서 첫 20 step batch loss 평균 6.305
+  체크포인트: 모델만 (새 AdamW): 마지막 val 5.774 | 이어서 첫 20 step batch loss 평균 6.312
+  -> basic_s_resume.png
+[W] 가중치 따로 vs 묶기
+  따로: 파라미터 2,954,112 | 시작 val 8.17 | 마지막 val 6.318
+  묶기 (임베딩 초기값): 파라미터 2,378,112 | 시작 val 128.99 | 마지막 val 7.429
+  묶기 (출력 층 초기값): 파라미터 2,378,112 | 시작 val 8.16 | 마지막 val 7.298
+  -> basic_w_tie.png
+[L] 학습률 1e-4 / 3e-4 / 1e-3
+  lr 1e-4: train 7.256 val 7.271
+  lr 3e-4 (기준): train 6.227 val 6.318
+  lr 1e-3: train 5.395 val 5.615
+  -> basic_l_lr.png
+[O] AdamW vs SGD
+  AdamW lr 3e-4: val 6.318 | 바뀐 비율 tok_emb 0.0539 pos_emb 0.0530 blocks 0.3642 out_head 0.5324
+  AdamW lr 1e-3: val 5.615 | 바뀐 비율 tok_emb 0.1343 pos_emb 0.1632 blocks 0.8512 out_head 1.1098
+  SGD lr 0.01: val 7.710 | 바뀐 비율 tok_emb 0.0000 pos_emb 0.0001 blocks 0.0209 out_head 0.0349
+  SGD lr 0.1: val 7.294 | 바뀐 비율 tok_emb 0.0001 pos_emb 0.0003 blocks 0.0472 out_head 0.1204
+  SGD lr 1.0: val 6.739 | 바뀐 비율 tok_emb 0.0017 pos_emb 0.0044 blocks 0.1558 out_head 0.5155
+  SGD+모멘텀 lr 0.01: val 7.293 | 바뀐 비율 tok_emb 0.0001 pos_emb 0.0003 blocks 0.0476 out_head 0.1213
+  SGD+모멘텀 lr 0.1: val 6.757 | 바뀐 비율 tok_emb 0.0017 pos_emb 0.0042 blocks 0.1479 out_head 0.5104
+  가장 좋은 SGD: SGD lr 1.0 (val 6.739) | 가장 좋은 AdamW: AdamW lr 1e-3 (val 5.615)
+  AdamW lr 1e-3: 임베딩 행 변화 | 10번 이하 token 42개 평균 1.2176 | 500번 이상 325개 평균 1.6830 | 비율 0.72
+  SGD lr 1.0: 임베딩 행 변화 | 10번 이하 token 42개 평균 0.0009 | 500번 이상 325개 평균 0.0485 | 비율 0.02
+  -> basic_o_optimizer.png
+[비교] 실험마다 기준 대비 val loss 변화 (음수 = 좋아짐), Light vs Basic
+  context 128→64 Light -0.546 | Basic -0.432
+  stride 절반      Light +0.011 | Basic -0.010
+  emb 작게         Light +0.704 | Basic +0.910
+  emb 크게         Light -0.400 | Basic -0.422
+  batch 2배       Light +0.475 | Basic +0.641
+  드롭아웃 0         Light -0.153 | Basic -0.184
+  드롭아웃 0.3       Light +0.371 | Basic +0.488
+  헤드 1개          Light +0.003 | Basic +0.003
+  가중치 묶기         Light +0.845 | Basic +0.980
+  lr 1e-3        Light -0.625 | Basic -0.702
+  lr 1e-4        Light +0.799 | Basic +0.954
+  가장 좋은 SGD      Light -0.444 | Basic +0.421
+  seed 흔들림: Light 0.010 | Basic 0.078
+  -> basic_vs_light_effects.png
