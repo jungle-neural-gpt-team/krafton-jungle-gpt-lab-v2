@@ -4,6 +4,7 @@
 #   - val loss가 가장 낮았던 때의 가중치를 따로 저장한다 (과적합이 시작돼도 가장 좋은 모델이 남음)
 #   python experiments/day7_best_run.py run A     # 후보 A 학습
 #   python experiments/day7_best_run.py run B     # 후보 B 학습
+#   python experiments/day7_best_run.py run A drop=0.3 epochs=10   # 후보 A에서 값 바꿔 학습 (이름: A_drop0.3_epochs10)
 #   python experiments/day7_best_run.py gen A "이 영화는"   # 저장한 최고 가중치로 문장 생성
 #   python experiments/day7_best_run.py test      # 코드 확인용 아주 짧은 실행
 import sys, os, json, math, time
@@ -51,7 +52,14 @@ def generate(model, tok, prompt, T, n=40, temperature=0.0, top_k=None, seed=123)
 
 
 def config_of(name):
-    return {**BASE, **BASIC_BASE, **CANDIDATES[name]}
+    """'A' 또는 'A_drop0.3_epochs10'처럼 후보 이름 뒤에 바꿀 값을 붙인 이름."""
+    base, *changes = name.split("_")
+    c = {**BASE, **BASIC_BASE, **CANDIDATES[base]}
+    for ch in changes:
+        k = ch.rstrip("0123456789.e-")
+        v = ch[len(k):]
+        c[k] = int(v) if v.isdigit() else float(v)
+    return c
 
 
 def run(name, max_steps=None):
@@ -112,6 +120,7 @@ def run(name, max_steps=None):
 
 def gen(name, prompts):
     saved = torch.load(os.path.join(RES, f"best_{name}.pt"), map_location=DEVICE)
+    # 이름에 바꾼 값이 있으면 config에 이미 저장되어 있음
     model = build_model(saved["config"])
     model.load_state_dict(saved["model_state_dict"])
     tok = get_tokenizer("basic")
@@ -123,10 +132,10 @@ def gen(name, prompts):
 if __name__ == "__main__":
     what = sys.argv[1]
     if what == "run":
-        run(sys.argv[2])
+        run("_".join([sys.argv[2]] + [a.replace("=", "") for a in sys.argv[3:]]))
     elif what == "gen":
         gen(sys.argv[2], sys.argv[3:] or PROMPTS)
     elif what == "test":
-        CANDIDATES["_t"] = dict(emb=96, heads=6, layers=2, drop=0.1, lr=1e-3, epochs=1)
-        run("_t", max_steps=30)
-        gen("_t", ["이 영화는"])
+        CANDIDATES["T"] = dict(emb=96, heads=6, layers=2, drop=0.1, lr=1e-3, epochs=1)
+        run("T_drop0.3_epochs2", max_steps=30)
+        gen("T_drop0.3_epochs2", ["이 영화는"])
