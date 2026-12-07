@@ -653,3 +653,9 @@ N = n_layers: 입력을 차례로 통과하는 TransformerBlock 수(깊이)
 **이 프로젝트의 Dropout 위치:** 임베딩 합 뒤 `drop_emb`; MHA 내부에서 softmax attention weights 뒤, `weights @ V` 전의 attention dropout; 그리고 MHA 출력·FFN 출력 각각을 숏컷 더하기 전에 `drop_shortcut`. 이 GPTModel 흐름에는 `final_norm`과 출력 Linear 사이에 별도 dropout을 두지 않는다. `drop_shortcut`은 identity 입력 경로를 끄지 않는다.
 
 **그래디언트 말뜻:** 역전파가 손실에서 출발해 연쇄법칙으로 각 파라미터의 미분값을 계산해 앞 단계로 전달하는 것을 “그래디언트가 흐른다”고 비유한다. 각 층의 weight matrix 원소마다 `∂loss/∂weight`가 하나씩 생긴다. 3×3 예시라면 9개 숫자의 절댓값 평균을 내 층별 크기를 한 숫자로 요약한다. `print_grad`는 이 요약을 보여주며, 실제 파라미터 업데이트량은 learning rate·optimizer 상태 등도 반영한 뒤 정해진다.
+
+---
+
+### 학습/생성 전체 흐름
+
+이 흐름은 Day 7 로그의 "logits → loss → generation 전체 흐름" 절에 정리했어. Day 6의 "한눈에 보기" HEAD 그림에서 이어지는 내용이라 본문은 Day 7에 두는 게 읽기 좋아.

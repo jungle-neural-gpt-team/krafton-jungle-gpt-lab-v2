@@ -5,6 +5,28 @@
 - 문서/PR 브랜치: `eungi-day7-docs` (`3c49da8`)
 - 상태: 모델 작업 커밋 후 clean (이 학습 로그는 새로 추가), `origin/eungi-day7`과 동일, `tests/test_model.py` 21 passed
 
+## 전체 흐름 (logits view)
+
+이 그림이 이 로그의 전체 지도야. `logits`는 `(B,T,V)` 점수를 만들고, 학습은 CE로 스칼라 loss, 생성은 마지막 위치만 `(B,V)`로 내려서 토큰을 골라 다시 붙여.
+
+```mermaid
+flowchart LR
+    IN["in_idx (B,T)"] --> EMB["tok_emb + pos_emb<br/>(B,T,C)"]
+    EMB --> DROP["drop_emb<br/>(B,T,C)"]
+    DROP --> BLOCKS["trf_blocks<br/>(B,T,C)"]
+    BLOCKS --> NORM["final_norm<br/>(B,T,C)"]
+    NORM --> HEAD["out_head<br/>logits (B,T,V)"]
+    HEAD --> BRANCH{"학습 / 생성"}
+    BRANCH -->|"학습"| CE["F.cross_entropy<br/>(B*T,V) vs (B*T,)<br/>→ scalar loss"]
+    CE --> BWD["backward()<br/>→ optimizer.step()"]
+    BRANCH -->|"생성"| LAST["logits[:, -1, :]<br/>(B,V)"]
+    LAST --> SOFT["top_k / temperature?<br/>probs (B,V)"]
+    SOFT --> PICK["argmax / multinomial<br/>(B,1)"]
+    PICK --> APPEND["torch.cat dim=1<br/>(B,T+1)"]
+    APPEND -->|"반복"| LAST
+    APPEND -->|"끝/EOS"| DECODE["tokenizer.decode<br/>텍스트"]
+```
+
 ## 1. 오늘 한 일
 
 - `src/model.py`에 남아 있던 `GPTModel.forward`와 `generate_text_simple`을 구현했다.
@@ -138,3 +160,334 @@ FFN은 토큰별 비선형 변환이라 위치 간 혼합은 안 하지만, 토�
 - `in_idx`, `pos_idx`, `idx_cond`, `last_logits`, `next_token`의 모양과 왜 그렇게 자르는지 다시 확인.
 - `generate_text_simple`의 greedy와 `train.py`의 `generate()`(temperature/top-k) 차이.
 - 블록 수 스윕 결과를 넣으면 이 로그에 이어서 업데이트.
+
+---
+
+## 6. logits → loss → generation 전체 흐름
+
+Day 6의 "한눈에 보기" HEAD 그림에서 이어지는 학습/생성 흐름이야. 학습은 target과 loss로 역전파하고, 생성은 마지막 위치 logits에서 다음 토큰을 골라 이어 붙여.
+
+Day 6의 `HEAD`까지가 순전풀이야. 그 아래는 두 갈래로 갈라져.
+
+1. **학습:** logits를 정답 next-token과 비교해 cross-entropy loss를 만들고, backward로 모든 가중치를 업데이트한다.
+2. **생성:** 마지막 위치의 logits에서 다음 토큰 하나를 고르고, 그 토큰을 입력 뒤에 붙여 다시 넣는다. 반복한 뒤 `tokenizer.decode`로 텍스트를 만든다.
+
+#### 1) target은 input을 한 칸 민 것
+
+`GPTDatasetV1`은 슬라이딩 윈도에서 target을 한 칸 뒤로 민다.
+
+```text
+token_ids = [t0, t1, t2, t3]
+start 0, max_length 3:
+  input  = [t0, t1, t2]
+  target = [t1, t2, t3]
+```
+
+- 위치 0의 입력 `t0` → 목표 `t1`
+- 위치 1의 입력 `t1` → 목표 `t2`
+- 위치 2의 입력 `t2` → 목표 `t3`
+
+그래서 첫 토큰 `t0`는 입력일 뿐 target이 아니고, 마지막 target `t3`는 입력 창의 바로 다음 토큰이야. `calc_loss_batch`는 이 `(input_batch, target_batch)`를 받아 모든 위치의 CE를 평균낸다.
+
+```python
+# src/dataset.py
+input_seq = token_ids[start:start + max_length]
+target_seq = token_ids[start + 1:start + max_length + 1]
+
+# src/train.py
+logits = model(input_batch)  # (B, T, vocab_size)
+loss = torch.nn.functional.cross_entropy(
+    logits.view(-1, logits.size(-1)),
+    target_batch.view(-1),
+)
+```
+
+이 줄이 하는 일을 풀어보면:
+
+- `logits`는 `(B,T,V)`야. `logits.size(-1)`는 마지막 축의 크기, 즉 어휘 크기 `V`야.
+- `logits.view(-1, V)`는 `(B,T,V)`를 `(B*T,V)`로 펴. 위치 하나가 행 하나가 돼. 예를 들어 `B=2, T=3, V=4`면 `(2,3,4)` → `(6,4)`.
+- `target_batch`는 `(B,T)`이고, `target_batch.view(-1)`은 `(B*T,)`로 펴. 각 행의 정답 토큰 ID가 하나씩 대응해.
+- `F.cross_entropy`는 각 행에 대해 `softmax(logits)`의 정답 확률 `p_y`를 구해 `-log p_y`를 계산하고, `B*T`개 값을 평균해. 즉 `(B*T,V)`와 `(B*T,)`를 받아 스칼라 loss 하나를 돌려줘.
+- 이 줄은 모델 출력을 바꾸지 않아. 모양만 맞추고 loss만 계산해. target을 한 칸 미는 일은 `GPTDatasetV1`이 이미 해.
+- `logits`는 확률이 아니라 점수(logit) 그대로 넘겨. `F.cross_entropy`가 내부에서 log-softmax를 적용해. `softmax`를 먼저 넣으면 안 돼.
+- `reduction='mean'`이 기본이라 `B*T`로 평균해. 합으로 쓰고 싶으면 `reduction='sum'`, 패딩 위치를 빼려면 `ignore_index`를 쓰면 돼. 지금 데이터 로더는 패딩을 쓰지 않아.
+
+`logits`는 위치마다 독립이다. 위치 `t`의 `logits[b,t,:]`는 “`t`까지 보고 `t+1`을 맞히는 점수”야. 그래서 loss는 마지막 한 위치가 아니라 `B*T`개 위치 모두에 대해 계산하고 평균한다. 학습 중에는 정답 접두사를 입력하는 teacher forcing이고, 생성은 모델이 자기 예측을 입력하는 free-running이다.
+
+마지막 위치만 쓰는 분류 문제와 헷갈리기 쉬운데, 인과 LM은 기본적으로 모든 위치의 다음 토큰을 맞히는 게 목표야. 마지막 위치만 쓰려면 `logits[:, -1, :]`와 target 하나만 쓰면 되지만, 그 경우엔 시퀀스 전체의 문맥 학습을 놓친다. 생성은 마지막 위치만 쓰고, 학습은 모든 위치를 쓴다.
+
+#### 2) logits → loss → gradient
+
+`logits (B,T,V)`는 softmax 전 점수야. 확률도, 정답과의 비교도 아직 안 한 상태고, `F.cross_entropy`가 내부적으로 log-softmax를 적용해 `-log p_target`을 계산한다.
+
+```text
+p_i = softmax(z_i)
+L = -(1/N) * sum_i log p_i[y_i]
+  = -(1/N) * sum_i [ z_{i,y_i} - logsumexp(z_i) ]
+```
+
+- `N = B*T` (위치 수 × 배치 크기)
+- `y_i`는 위치 `i`의 정답 토큰 ID
+- `z_{i,y_i}`는 정답 토큰의 logit
+
+이 loss를 줄이면 `p_y`가 커진다. `log`는 단조증가라서 `-log p_y`를 최소화하는 것과 `p_y`를 최대화하는 것이 같아. gradient는 logits에 대해 이렇게 간단해.
+
+```text
+∂L/∂z_i = (p_i - onehot(y_i)) / N
+```
+
+정답 토큰은 `p_y - 1`(음수), 나머지는 `p_v`(양수)라서 gradient descent가 정답 logit을 올리고 나머지 logit을 내린다. out head가 `logits = h W_out^T`이므로, 정답 토큰 행 `W_out[y]`와 마지막 hidden `h`의 내적이 정답 logit이야. loss는 그 행을 `h`와 더 정렬시키고, 앞쪽 레이어는 `h`가 그 행과 더 잘 맞도록 조정된다. 최종 norm은 out head 바로 앞에서 hidden을 정규화하고, out head는 C→V 선형변환이야. `bias=False`라 `logits = h W_out^T`고, bias가 있으면 `+b`가 모든 위치에 더해진다.
+
+**중요:** loss에는 softmax를 미리 넣지 않는다. `F.cross_entropy(logits, target)`에 logits를 그대로 넘긴다. `softmax`를 먼저 넣으면 확률을 다시 log-softmax하는 꼴이라 틀려. 확률은 생성/해석할 때 따로 만든다.
+
+**학습과 생성의 차이:** 학습은 target이 이미 있어서 loss로 비교하고, 생성은 target이 없어서 모델이 고른 토큰을 다시 입력으로 넣는다. “정답과 비교”는 학습 단계 이야기야. 생성은 그 다음 토큰을 맞히는 게 아니라, 현재 분포에서 하나를 골라 이어 붙인다.
+
+#### 3) softmax → argmax/sampling → append → decode
+
+생성에서는 마지막 위치의 logits만 쓴다.
+
+```python
+idx_cond = idx[:, -context_size:]       # (B, context_size)
+logits = model(idx_cond)                # (B, context_size, V)
+last_logits = logits[:, -1, :]          # (B, V): 다음 토큰 예측
+next_token = torch.argmax(last_logits, dim=-1, keepdim=True)  # (B, 1)
+idx = torch.cat((idx, next_token), dim=1)
+```
+
+- `probs = softmax(logits, dim=-1)`이면 `p_v = exp(z_v) / Σ_u exp(z_u)`.
+- greedy는 `argmax(z) = argmax(p)`. softmax는 단조라 순서를 바꾸지 않아. 그래서 greedy는 logits에서 바로 argmax해도 돼.
+- 샘플링은 `multinomial(p, 1)`로 확률에서 뽑는다. temperature는 `z / T`, top-k/top-p는 후보를 제한한 뒤 softmax/sample.
+- 고른 토큰 ID를 `idx` 뒤에 붙이고, 최대 길이/종료 토큰까지 반복한다. 마지막에 `tokenizer.decode(idx)`로 텍스트를 만든다. 모델은 텍스트를 직접 내놓는 게 아니라 토큰 ID 열을 내놓고, 디코딩이 텍스트로 바꾼다.
+
+`train.py`의 `generate`는 temperature=0이면 greedy, `temperature>0`이면 softmax 후 multinomial, `top_k`가 있으면 상위 k만 남긴다. `generate_text_simple`은 greedy만 지원한다. 생성은 매 스텝 전체 문맥을 다시 넣는 단순 구현이고, 실제로는 KV cache로 줄일 수 있어.
+
+```mermaid
+flowchart LR
+    TOK["token_ids<br/>[t0,t1,t2,t3]"] --> IN["input<br/>[t0,t1,t2]"]
+    TOK --> TGT["target<br/>[t1,t2,t3]"]
+    IN --> MODEL["model(input)<br/>logits (B,T,V)"]
+    TGT --> LOSS["cross-entropy<br/>0→t1, 1→t2, 2→t3"]
+    MODEL --> LOSS
+```
+
+```mermaid
+%%{init: {"themeVariables": {"fontSize": "16px"}, "flowchart": {"htmlLabels": true, "wrappingWidth": 320, "nodeSpacing": 34, "rankSpacing": 42, "padding": 32}}}%%
+flowchart TD
+    HEAD["Day 6 한눈에 보기의 HEAD<br/>logits (B,T,V)"] --> BRANCH{"학습?"}
+    BRANCH -->|"학습"| LOSS["cross-entropy<br/>L = -log p_target"]
+    LOSS --> BACK["backward()<br/>dL/dlogits = (p - onehot)/N"]
+    BACK --> STEP["optimizer.step()<br/>정답 logit ↑, 나머지 ↓"]
+    BRANCH -->|"생성"| SOFT["softmax(logits, dim=-1)<br/>p (B,T,V)"]
+    SOFT --> LAST["마지막 위치만<br/>logits (B,V)"]
+    LAST --> RULE{"선택 규칙"}
+    RULE -->|"greedy"| ARG["argmax(logits)<br/>= argmax(p)"]
+    RULE -->|"sampling"| SAMPLE["multinomial(p)<br/>temperature/top-k/top-p"]
+    ARG --> APPEND["다음 토큰 ID append"]
+    SAMPLE --> APPEND
+    APPEND --> DONE{"끝?"}
+    DONE -->|"아니오"| HEAD
+    DONE -->|"예"| DECODE["tokenizer.decode<br/>→ 텍스트"]
+```
+
+#### 4) dropout 위치
+
+Day 6 로그의 “이 프로젝트의 Dropout 위치” 정리와 같은 내용이야. 정리하면:
+
+- `drop_emb`: `tok_emb + pos_emb` 바로 뒤, 블록 전. 임베딩과 위치 임베딩의 합을 드롭아웃.
+- `MultiHeadAttention.dropout`: softmax를 만든 attention weights에 적용. `scaled_dot_product_attention` 안에서 `weights_for_sum = dropout(attn_weights)` 후 `weights_for_sum @ values`. 반환하는 `attn_weights`는 dropout 적용 전 값이야. Day 6 블록 그림의 `Z = Dropout(A) V`가 이거야.
+- `TransformerBlock.drop_shortcut`: attention 출력과 FFN 출력을 각각 residual add 직전에 드롭아웃. `x + drop_shortcut(att_out)`, `x + drop_shortcut(ff_out)`. 같은 모듈이지만 호출할 때마다 새 마스크가 나와. residual로 더해지는 원래 `x`/`h` 경로는 드롭아웃되지 않아.
+- FFN 안, `final_norm` 뒤, `out_head` 안에는 dropout이 없어. `FeedForward`는 Linear→GELU→Linear뿐이야.
+
+`model.train()`일 때만 dropout이 켜지고, `model.eval()`이면 identity야. `evaluate_model`과 `generate_and_print_sample`은 eval로 바꿨다가 train으로 되돌린다. `generate_text_simple` 자체는 eval을 호출하지 않으니, 직접 쓸 때는 호출 전에 `model.eval()`을 켜야 해. 학습 후 생성에 dropout이 남으면 결과가 조금 달라질 수 있어.
+
+#### 5) cross-entropy 말고 다른 방법
+
+| 방법 | target/비교 | 이 과제에서 |
+|---|---|---|
+| CE / NLL | one-hot next token | 기본. `F.cross_entropy` = log-softmax + NLL |
+| KL divergence | soft target/teacher | distillation, soft label. one-hot이면 CE와 같고, soft target이면 엔트로피만큼 차이 |
+| MSE | probability/logit | 가능하지만 비표준. 확률 스케일/그래디언트가 다름 |
+| focal loss | CE에 hard-example 가중치 | 클래스 불균형이 클 때. 다음 토큰 예측 기본은 아님 |
+| label smoothing | softened one-hot | calibration/일반화 목적. target이 one-hot이 아니게 됨 |
+| contrastive/InfoNCE | positive/negative pair | retrieval/representation, 다음 토큰 CE와 다른 과제 |
+| RLHF/선호 손실 | 사람 선호 비교 | 사전학습이 아니라 후학습 |
+
+정확도(accuracy)는 loss가 아니라 지표야. loss는 “정답에 얼마나 낮은 확률을 줬나”를 벌하고, accuracy는 “argmax가 맞았나”를 세. 학습이 진행되면 둘 다 좋아지는 게 보통이지만, loss는 확률 차이를, accuracy는 맞/틀만 보기 때문에 따로 봐야 해.
+
+이 프로젝트에서는 next-token prediction의 기본 손실인 CE/NLL을 쓰는 게 맞아. 다른 방법은 “무엇을 맞추고 싶은지”가 바뀔 때 써: teacher/soft target이면 KL, hard-example을 더 보고 싶으면 focal, 확률 보정이 목표면 label smoothing 같은 식이야.
+
+## 7. generate의 `T0`, `context_size`, `min(T0, context_size)`
+
+- `T0`: 생성 전 `idx`의 토큰 수. `(B,T0)`.
+- `T`: 현재 `idx`의 길이. 토큰을 하나 붙이면 `T+1`.
+- `context_size`: 모델이 한 번의 forward pass에서 보는 최대 문맥 길이. 모델의 `context_length`와 같은 값.
+- `idx[:, -context_size:]`의 실제 길이는 `min(T0, context_size)`야.
+  - `T0 <= context_size`: 프롬프트 전체가 들어가서 `T0`.
+  - `T0 > context_size`: 마지막 `context_size`만 잘려서 `context_size`.
+- 여기서 `min`은 텐서 연산이 아니라 “두 값 중 실제 길이”를 설명하는 말이야. 코드에서는 `min(...)`을 명시적으로 쓰지 않아도 슬라이싱이 그렇게 동작해. `(B, min(T0, context_size))`는 모양 주석이야.
+- 생성 중에는 매 스텝 모델 입력 길이가 `min(현재 길이, context_size)`야. 최종 `idx` 길이는 `T0 + max_new_tokens`일 수 있지만, 모델은 항상 마지막 `context_size`만 봐.
+- `generate_text_simple`은 EOS 중단이 없어서 최종 `(B, T0 + max_new_tokens)`. `train.py.generate`는 EOS에서 멈출 수 있어.
+
+| 값 | 의미 | shape |
+|---|---|---|
+| `idx` | 생성 전 프롬프트 | `(B,T0)` |
+| `idx_cond` | 모델에 넣는 최근 문맥 | `(B, min(T0,context_size))` |
+| 모델 출력 | 모든 위치의 logits | `(B, min(T0,context_size), V)` |
+| 마지막 logits/probs | 다음 토큰 분포 | `(B,V)` |
+| `idx_next` | 고른 토큰 ID | `(B,1)` |
+| append 후 `idx` | ID 열 하나 증가 | `(B,T+1)` |
+| 최종 `generate_text_simple` | EOS 없음 | `(B,T0+max_new_tokens)` |
+
+한 줄: `T0`는 시작 길이, `T`는 지금 길이, `context_size`는 모델이 보는 최대 창이야. 슬라이싱은 “뒤에서 context_size개”인데, 창보다 프롬프트가 짧으면 전부 가져와. 그래서 실제 길이는 둘 중 작은 쪽인 `min(T0, context_size)`야.
+
+## 8. logits view 수식
+
+### 1) 블록 출력과 최종 norm
+
+- 토큰 임베딩 + 위치 임베딩: `(B,T,C)`
+- `x = trf_blocks(x)`: `(B,T,C)` — residual stream
+- `x = final_norm(x)`: `(B,T,C)` — 각 토큰 벡터를 마지막 축 C에 대해 정규화
+- `logits = out_head(x)`: `(B,T,V)` — C에서 V로
+
+블록 내부에는 `norm1`/`norm2`와 residual add가 있지만, `final_norm`은 모든 블록을 지난 뒤 한 번 더 적용되는 별도 층이야. 책의 `logits = W_out r^T + b_out`에서 `r`은 이 최종 hidden state(정규화 후)를 뜻해. 코드에서 이미 `final_norm`을 거친 `x`를 `out_head`에 넣으므로 `logits = x W_out^T` (이 저장소는 `bias=False`)야.
+
+### 2) out_head: C에서 V로
+
+`out_head = nn.Linear(C, V, bias=False)`이므로 `logits = x W_out^T`야.
+
+- `x`: `(B,T,C)`, `W_out`: `(V,C)`, `W_out^T`: `(C,V)`
+- `logits`: `(B,T,V)`
+- 한 토큰만 보면 `z = W_out x_t` (열 벡터 기준) 또는 `z = x_t W_out^T` (행 벡터 기준). 성분으로는 `z_v = sum_c W_out[v,c] x_{t,c}`.
+- `z_v`는 hidden `x_t`와 `W_out`의 `v`번째 행 `W_out[v]`의 내적이야. 즉 각 어휘 토큰에 대응하는 방향을 hidden 공간에서 채점하는 선형층이야.
+- bias가 있으면 `z = W_out x_t + b_out`, `b_out` shape은 `(V,)`야. 이 저장소는 `bias=False`라 `b_out`이 없어.
+- `W_out^T`의 `T`는 transpose야. 거듭제곱이 아니야. 시간 index로 쓰면 `z_t = W_out x_t^T + b_out`처럼 쓸 수 있어.
+
+### 3) softmax
+
+`p_k = exp(z_k) / sum_j exp(z_j)`, `sum_k p_k = 1`.
+
+- `p` shape은 `(B,T,V)`야. 각 위치의 마지막 축만 정규화해.
+- 수치 안정성을 위해 `m = max_k z_k`를 빼고 계산해도 결과가 같아: `p_k = exp(z_k - m) / sum_j exp(z_j - m)`.
+- `logits`는 확률이 아니라 점수야. softmax는 생성/해석할 때 확률을 만들 때 써.
+
+### 4) cross-entropy
+
+`L_t = -log p_t[y_t] = logsumexp(z_t) - z_t[y_t]`.
+
+`L = (1/N) * sum_t L_t`, `N = B*T`.
+
+- `logits.view(-1,V)`는 `(B*T,V)`로 펴는 거야. `V`를 없애지 않아.
+- `target.view(-1)`은 `(B*T,)`야. 각 행에 정답 클래스 인덱스 하나가 있어.
+- CE는 각 행을 독립 분류 문제로 보고 정답 로그 확률의 음의 평균을 구해. 위치 `t`와 배치 `b`가 모두 하나의 학습 예제가 되는 셈이야.
+- `logits.view(-1,V)`와 `target.view(-1)`의 펼침 순서가 같아야 해. 둘 다 batch-major, time-minor로 펴서 `(b,t)`가 같은 행에 와야 해.
+
+### 5) gradient
+
+`∂L_t/∂z_t[k] = p_t[k] - 1[k = y_t]`.
+
+`∂L/∂Z = (P - Y) / N`.
+
+- 정답 클래스: `(p_y - 1)/N` (보통 음수)
+- 나머지 클래스: `p_k/N` (양수)
+- `X_flat`: `(N,C)`, `P_flat`: `(N,V)`, `Y_flat`: `(N,V)`이면 `∂L/∂W_out = (P_flat - Y_flat)^T X_flat / N` (shape `(V,C)`)
+- `∂L/∂b_out = sum_i (p_i - y_i) / N` (shape `(V,)`). 이 저장소는 `bias=False`라 없어.
+
+`W_out[y]`는 정답 토큰 `y`의 행이야. 그 행은 `(p_y - 1) x_t / N`만큼, 나머지 행은 `p_k x_t / N`만큼 업데이트돼. 그래서 정답 행이 가장 크게 움직이고, hidden `x_t`가 그 방향의 크기를 결정해. 모든 행이 업데이트되지만 정답 행의 부호와 크기가 특별한 거야.
+
+### 6) 왜 이렇게 되는가
+
+- `out_head`는 선형이야. hidden과 클래스 방향의 내적이 score라서 gradient가 단순해.
+- softmax는 logits를 확률로 바꾸고, CE는 그 확률 중 정답 확률의 `-log`를 벌해. `p_y`가 1에 가까우면 0, 0에 가까우면 커져.
+- gradient가 `p - onehot`인 이유는 softmax의 야코비안과 `-log`의 미분이 상쇄되기 때문이야. 그래서 정답 logit은 올리고 나머지는 내리는 단순한 방향이 나와.
+- `logits.view(-1,V)`는 모든 위치를 독립 분류 문제로 만들어. CE가 위치별로 계산하고 평균할 수 있게 해줘.
+
+### 7) 생성은 같은 logits의 다른 사용
+
+- 학습: 모든 위치 logits `(B,T,V)` -> CE -> 스칼라 loss -> backward -> step.
+- 생성: 마지막 위치 logits `(B,V)` -> softmax -> `(B,V)` -> argmax/multinomial -> `(B,1)` -> append -> `(B,T+1)` -> 반복 -> decode.
+- 생성에는 target도 CE도 없어. 같은 logits를 마지막 위치에서만 골라 쓰는 거야.
+
+## 9. smoke 생성이 깨져 보이는 이유
+
+- 설정: `SMOKE_TRAIN`은 `num_epochs=1`, `batch_size=4`, 270 samples, 67 steps/epoch이야. `SMOKE_CONFIG`는 vocab 300, context 32, emb 64, 4 heads, 2 layers. 즉 smoke는 67 step만 보는 파이프라인 점검용이야.
+- loss: Step 000000 `5.750` → Step 000060 `4.434`. `ln(300) ≈ 5.704`라서 시작 시점은 거의 uniform baseline에 가까워. 60 step 뒤에도 언어 모델로 볼 정도는 아니야.
+- 재현: `data/smoke_ckpt.pth`와 `data/nsmc_bpe_vocab_smoke.json`으로 같은 prompt `'이 영화는'`을 넣었어. prompt ID는 `[268, 260, 295, 272]`이고 decode하면 `'이 영화는'`이야.
+- 생성 ID는 `239, 260, 239, 239, 239, 240, ...`로 시작해. `239`는 `0xeb`(단독으로 UTF-8이 아님), `260`은 ` \xec`, `240`은 `0xec` 같은 byte 조각이야. 모델이 한국어 토큰 대신 UTF-8 바이트 조각을 뽑은 거야.
+- `BPETokenizer.decode`는 모든 토큰 바이트를 이어 붙인 뒤 `decode("utf-8", errors="replace")`를 해. 그래서 유효한 앞부분 `'이 영화는'`은 남고, 깨진 뒷부분은 ``로 바뀌어. 토큰 하나가 깨진 게 아니라, 이어 붙인 전체 바이트 스트림 중 유효하지 않은 부분이 replace된 거야.
+- 모델 confidence도 확인했어. 마지막 위치의 top-8 확률이 약 `0.026–0.042`이고 1위가 `0.0419`야. 다음 토큰을 확신할 정도로 학습되지 않았다는 뜻이야.
+- 결론: tokenizer 버그가 아니라 smoke 모델이 67 step밖에 학습되지 않아서야. smoke 테스트는 "끝까지 실행되는가"를 보는 것이고, 문장 품질을 보는 테스트가 아니야. 더 긴 문장/품질을 보려면 Light/Basic으로 더 학습하거나 smoke의 `num_epochs`를 늘려. 생성 디버깅에서는 `token_ids_to_text`만 보지 말고 `id_to_token`과 토큰 ID를 같이 찍어. `errors="replace"`가 깨진 바이트를 숨기니까.
+- 참고: 현재 `src/train.py`의 `plot_losses` 정의에 콜론이 빠져서 import/실행이 막히길래 고쳤어. 이번 출력 원인과는 별개야.
+
+## 10. shape로 보는 전체 흐름과 `calc_loss_batch` 내부
+
+### 1) 데이터: input과 target
+
+- `create_dataloader_v1`은 `GPTDatasetV1`의 `(T,)` input/target을 묶어서 `input_batch (B,T)`, `target_batch (B,T)`를 만들어.
+- target은 input을 한 칸 민 것: `input_seq = ids[start:start+T]`, `target_seq = ids[start+1:start+T+1]`.
+- 위치 `t`의 target은 `input[t+1]`. 모델은 `x_0...x_t`를 보고 `x_{t+1}`을 맞혀. 예를 들어 `ids=[10,11,12,13,14]`, `T=3`이면 `input [10,11,12] -> target [11,12,13]`, `input [11,12,13] -> target [12,13,14]`야.
+- input/target 모두 token ID라서 one-hot이 아니고, shape은 같아.
+
+### 2) 모델 forward
+
+| 단계 | shape |
+|---|---|
+| `in_idx` | `(B,T)` |
+| `tok_emb(in_idx)` | `(B,T,C)` |
+| `pos_emb(arange(T))` | `(T,C)` |
+| `tok_emb + pos_emb` + dropout | `(B,T,C)` |
+| `trf_blocks` | `(B,T,C)` |
+| `final_norm` | `(B,T,C)` |
+| `out_head` | `(B,T,V)` |
+
+- `pos_emb`는 `(T,C)`라 `(B,T,C)`에 배치 방향으로 브로드캐스트돼. 배치의 같은 위치는 같은 위치 임베딩을 가져.
+- 블록/LN/residual은 shape을 바꾸지 않아. 어텐션은 T방향으로 정보를 섞고, FFN은 토큰별 특징을 섞어.
+- `out_head`는 C -> V라 각 위치의 다음 토큰 점수 V개가 생겨. `logits (B,T,V)`는 모든 위치의 점수지, 마지막 위치만 있는 게 아니야.
+
+### 3) `calc_loss_batch` 내부
+
+```python
+logits = model(input_batch)                 # (B,T,V)
+loss = F.cross_entropy(
+    logits.view(-1, logits.size(-1)),        # (B*T, V)
+    target_batch.view(-1)                   # (B*T,)
+)
+```
+
+- `logits.size(-1)`은 V야. `view(-1,V)`는 B와 T를 `N=B*T`로 펴서 각 행을 독립적인 다음 토큰 분류 문제로 만들어. V는 마지막 축에 남아.
+- `target_batch.view(-1)`은 `(B*T,)`야. 각 행에 정답 클래스 인덱스 하나가 있어. one-hot이 아니야.
+- `F.cross_entropy`는 `(N,C)` 점수와 `(N,)` 인덱스를 받아. 내부적으로는:
+
+```python
+log_probs = F.log_softmax(logits, dim=-1)   # (N,V)
+row_loss = -log_probs.gather(-1, targets[:, None]).squeeze(-1)  # (N,)
+loss = row_loss.mean()                     # scalar
+```
+
+- 즉 log-softmax -> 정답 인덱스의 log 확률 선택 -> 음수 -> 평균이야. softmax를 따로 먼저 적용하면 안 돼. `cross_entropy`가 log-softmax를 내부에서 해. 로짓은 그대로 넘겨.
+- loss는 스칼라이야. `loss.backward()`가 각 위치의 gradient를 `(p - onehot)/N`으로 계산하고, `optimizer.step()`이 갱신해. `calc_loss_batch` 자체는 loss만 만들고 backward/step은 하지 않아.
+- 예: `B=2,T=3,V=5`이면 `logits (2,3,5) -> (6,5)`, target `(2,3) -> (6,)`. 6개 위치 loss의 평균이야.
+
+### 4) 생성
+
+- `idx (B,T0)` -> `idx_cond = idx[:, -context_size:]` `(B, min(T0,context_size))` -> model `(B, ctx, V)` -> `last_logits = logits[:, -1, :]` `(B,V)` -> softmax `(B,V)` -> argmax/multinomial `(B,1)` -> cat `(B,T0+1)` -> 반복.
+- 학습은 모든 위치의 다음 토큰 target으로 CE를 계산하지만, 생성은 다음 토큰 하나면 되니까 마지막 위치만 써.
+- `T0`는 현재 길이, `context_size`는 모델 최대 길이야. 실제 모델 입력 길이는 `min(T0, context_size)`야. `T0`가 더 크면 뒤에서 잘라서 최근 문맥만 보여줘.
+- 생성에는 target도 CE도 없어. 다 끝나면 `token_ids_to_text`로 배치 차원을 없애고 디코딩해.
+
+## 11. `generate` shape 점검과 용어
+
+- `calc_loss_batch`: `logits (B,T,V) -> view(-1,V) (N,V)`, `target (B,T) -> view(-1) (N,)`, `N=B*T`. 맞음.
+- `ln(V)` baseline: uniform guess -> `-log(1/V)=ln(V)`. V=200 -> 5.30; smoke V=300 -> 5.70. smoke step0 5.750은 근처.
+- `generate`/`generate_text_simple`:
+  - `idx (B,T0)`
+  - `idx_cond (B, min(T0,context_size))`
+  - `logits (B, min(T0,context_size), V)`
+  - `last_logits (B,V)`
+  - `next_token (B,1)`
+  - `idx = cat(...,dim=1) (B,T+1)`
+  - final `(B,T0+max_new_tokens)` unless EOS.
+- 코드의 `# (B, context_size, V)` 주석은 `T0 < context_size`일 때 `min(T0,context_size)`로 고쳐야 해.
+- `idx`는 텍스트가 아니라 token ID sequence. 최신 토큰은 `idx[:,-1]`, 최근 창은 `idx[:,-context_size:]`. 위치는 모델이 `arange`로 만듦.
+- greedy는 `argmax(logits)`로 충분(softmax 순서 보존). sampling은 `softmax` -> `multinomial`.
+- `max_new_tokens`는 새 토큰 개수(루프 횟수). 총 길이 `T0 + max_new_tokens` (EOS 전). `context_size`는 입력 창 최대 길이로 다른 개념.
+- `context_length`(설정 이름과 일치), `max_context_length`, `block_size`, `window_size` 같은 이름을 쓸 수 있어. `max_length`는 `max_new_tokens`와 헷갈릴 수 있어.

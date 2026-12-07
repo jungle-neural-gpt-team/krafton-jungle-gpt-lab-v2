@@ -92,7 +92,7 @@ class TransformerBlock(nn.Module):
         각 경로에 들어가기 직전의 x를 shortcut으로 보관했다가 마지막에 더합니다.
         shortcut을 빼도 shape 테스트는 통과하지만 residual 테스트에서 잡힙니다.
         """
-        norm1=self.norm1(x)
+        norm1=self.norm1(x) # 전부 (x, T, C)
         att_out=self.att(norm1)
         x = x + self.drop_shortcut(att_out)
         norm2=self.norm2(x)
@@ -131,7 +131,7 @@ class GPTModel(nn.Module):
         x = self.drop_emb(tok_emb + pos_emb)  # (B, T, C)
         x = self.trf_blocks(x)  # (B, T, C)
         x = self.final_norm(x)  # (B, T, C)
-        logits = self.out_head(x)  # (B, T, vocab_size)
+        logits = self.out_head(x)  # (B, T, V)
         return logits
 
 
@@ -154,8 +154,8 @@ def generate_text_simple(model, idx, max_new_tokens, context_size):
     for _ in range(max_new_tokens):
         idx_cond = idx[:, -context_size:]  # (B, context_size)
         with torch.no_grad():
-            logits = model(idx_cond)  # (B, context_size, vocab_size)
-        last_logits = logits[:, -1, :]  # (B, vocab_size)
+            logits = model(idx_cond)  # (B, context_size, V)
+        last_logits = logits[:, -1, :]  # (B, V)
         next_token = torch.argmax(last_logits, dim=-1, keepdim=True)  # (B, 1)
         idx = torch.cat((idx, next_token), dim=1)  # (B, T + 1)
     return idx
