@@ -27,25 +27,33 @@ def token_ids_to_text(token_ids, tokenizer):
 
 def calc_loss_batch(input_batch, target_batch, model, device):
     """
-    TODO (2줄): 한 batch의 next-token cross entropy를 계산합니다.  (교재 5.1.2)
+    한 배치의 next-token cross entropy loss를 계산한다.
 
-        logits  (B, T, vocab_size) = model(input_batch)
-        target  (B, T)
+    input_batch:  (B, T) 토큰 ID
+    target_batch: (B, T) 각 위치에서 예측할 다음 토큰 클래스 인덱스 (0..V-1)
+                  호출하는 쪽에서 이미 다음 토큰으로 만들어 둔 값이라고 가정한다.
 
-    F.cross_entropy는 (N, 클래스 수) 점수와 (N,) 정답을 기대합니다.
-    (B, T, V) logits와 (B, T) target을 이 모양에 맞추는 방법을 생각해 보세요. 어떻게 하면 되는 것이지? 
-    logits에는 softmax를 적용하지 않고 그대로 넘깁니다.
+    logits = model(input_batch)  # (B, T, V)
 
-    검증 팁: 학습 전 loss는 ln(vocab_size)에 가까워야 합니다. 이건 무슨 말이지?
-             vocab_size=200이면 ln(200) ≈ 5.3. 크게 다르면 펼치는 순서를 의심하세요.
+    F.cross_entropy는 (N, C) 점수와 (N,) 정답 인덱스를 기대한다.
+    여기서 N = B*T (전체 예측 위치 수), C = V (위치당 후보 클래스 수)다.
+    logits를 (B*T, V)로, target_batch를 (B*T,)로 같은 순서로 펼친다.
+
+    loss = -1/N * Σ_i log p_i(y_i)
+    y_i는 i번째 위치의 정답 클래스 ID, p_i(y_i)는 모델이 그 클래스에 준 확률이다.
+
+    검증: 학습 전 loss는 대략 ln(V) 근처여야 한다.
+         V=200이면 ln(200) ≈ 5.3.
+         크게 다르면 V, target shape/dtype, logits-target 정렬,
+         logits에 softmax를 또 넣었는지 확인한다.
     """
-    input_batch = input_batch.to(device) # (B, T)
+    input_batch = input_batch.to(device)   # (B, T)
     target_batch = target_batch.to(device) # (B, T)
-    logits = model(input_batch)  # (B, T, C->V(선형변환시)) 
-    loss = torch.nn.functional.cross_entropy(logits.view(-1, logits.size(-1)), # (B*T, V)로 펼침
-                                             target_batch.view(-1))  # (B*T,)로 펼침
-    return loss 
-
+    logits = model(input_batch)            # (B, T, V)
+    return torch.nn.functional.cross_entropy(
+        logits.reshape(-1, logits.size(-1)), # (B*T, V)
+        target_batch.reshape(-1)  # (B*T,)
+    )
 
 def calc_loss_loader(data_loader, model, device, num_batches=None):
     total_loss = 0.0
@@ -123,48 +131,54 @@ def train_model_simple(model, train_loader, val_loader, optimizer, device, num_e
 
     return train_losses, val_losses, track_tokens_seen
 
-def generate(model, idx, max_new_tokens, context_size, temperature=0.0, top_k=None, eos_id=None):
-    """교재 5.3.3. temperature=0이면 greedy, top_k를 주면 상위 k개로 후보를 제한합니다."""
+def generate(model, idx, max_new_tokens, context_size,
+             temperature=0.0, top_k=None, eos_id=None):
+    """
+    idx: (B, T0) 현재 토큰 ID 열
+    max_new_tokens: 새로 만들 토큰 수
+    context_size: 모델이 볼 최대 문맥 길이
+    temperature: 0이면 greedy, >0이면 샘플링
+    top_k: >0이면 상위 k개만 후보로 남김
+    eos_id: 배치 내 모든 시퀀스가 이 토큰이면 중단 (EOS는 추가하지 않음)
+    return: (B, T_final)
+    """
     for _ in range(max_new_tokens):
-        # idx: (B, T0) 현재 생성된 토큰 ID 열
-        # 마지막 context_size개만 잘라서 모델에 넣음
-        idx_cond = idx[:, -context_size:]  # (B, min(T0, context_size))
-        with torch.no_grad():  # 추론 중에는 gradient가 필요 없으므로 no_grad()로 감쌉니다.
-            logits = model(idx_cond)  # (B, context_size, V): 모든 위치의 어휘 점수
-        # 마지막 위치의 logits만 사용: 시간 축 T를 제거
-        logits = logits[:, -1, :]  # (B, V)
-
-        if top_k is not None:  # top_k를 주면 상위 k개로 후보를 제한합니다.
-            # 각 행에서 상위 k개 점수만 꺼냄: (B, k), k = min(top_k, V)
-            top_logits, _ = torch.topk(logits, min(top_k, logits.size(-1)))
-            # top-k 중 가장 낮은 점수: (B, 1)
-            min_val = top_logits[:, -1:]
-            # top-k 밖의 점수는 -inf로 바꿔 softmax/argmax에서 제외: (B, V)
+        # 현재 길이 T에서 뒤에서 context_size개만 자름
+        idx_cond = idx[:, -context_size:]          # (B, L), L = min(T, context_size)
+        L = idx_cond.size(1)
+        with torch.no_grad():
+            logits = model(idx_cond)               # (B, L, V)
+        # 마지막 위치만 사용: t 위치의 logits는 t+1을 예측하므로
+        # 현재 시퀀스 다음 토큰은 마지막 위치의 logits에서 뽑음
+        logits = logits[:, -1, :]                  # (B, V)
+        if top_k is not None:
+            # 상위 k개 점수만 남김: (B, k)
+            k = min(top_k, logits.size(-1))
+            top_logits, _ = torch.topk(logits, k)   # (B, k)
+            min_val = top_logits[:, -1:]            # (B, 1), top-k 중 최솟값
+            # top-k 밖은 -inf로 만들어 확률 0으로 만듦: (B, V)
             logits = torch.where(
                 logits < min_val,
-                torch.tensor(float("-inf")).to(logits.device),
+                torch.tensor(float("-inf"), device=logits.device),
                 logits,
             )
-
         if temperature > 0.0:
-            # temperature로 로짓을 나눔: (B, V) / scalar -> (B, V)
-            logits = logits / temperature  # temperature를 적용합니다. 0이면 greedy
+            # 로짓을 T로 나눔: (B, V) / scalar -> (B, V)
+            logits = logits / temperature
             # 마지막 축 V에 대해 합이 1인 확률: (B, V)
-            probs = torch.softmax(logits, dim=-1)  # (B, V) 확률로 변환
-            # 각 행에서 확률에 비례해 토큰 ID 하나 샘플: (B, 1)
-            idx_next = torch.multinomial(probs, num_samples=1)  # argmax 대신 multinomial로 샘플링
+            probs = torch.softmax(logits, dim=-1)
+            # 확률에 비례해 토큰 하나 샘플: (B, 1)
+            idx_next = torch.multinomial(probs, num_samples=1)
         else:
-            # 가장 점수 높은 토큰 ID: (B, V) -> (B, 1)
-            idx_next = torch.argmax(logits, dim=-1, keepdim=True)  # temperature=0이면 greedy
-
-        # EOS가 배치 전체에서 나왔는지 확인: (B, 1) -> scalar bool
+            # temperature=0이면 greedy: 가장 큰 점수 하나: (B, V) -> (B, 1)
+            idx_next = torch.argmax(logits, dim=-1, keepdim=True)
+        # 배치 안의 모든 줄이 EOS를 냈으면 중단.
+        # EOS는 idx에 추가하지 않음.
         if eos_id is not None and (idx_next == eos_id).all():
             break
-        # (B, T) + (B, 1) -> (B, T + 1): 시간 축에 다음 토큰 ID 추가
+        # (B, T) + (B, 1) -> (B, T+1)
         idx = torch.cat((idx, idx_next), dim=1)
-
-    return idx  # (B, T_final), EOS로 멈추지 않으면 T0 + max_new_tokens
-
+    return idx  # (B, T_final)
 
 def plot_losses(epochs_seen, tokens_seen, train_losses, val_losses, path=None):
     fig, ax1 = plt.subplots(figsize=(5, 3))

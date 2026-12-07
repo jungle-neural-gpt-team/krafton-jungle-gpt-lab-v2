@@ -10,7 +10,8 @@
 이 그림이 이 로그의 전체 지도야. `logits`는 `(B,T,V)` 점수를 만들고, 학습은 CE로 스칼라 loss, 생성은 마지막 위치만 `(B,V)`로 내려서 토큰을 골라 다시 붙여.
 
 ```mermaid
-flowchart LR
+%%{init: {"themeVariables": {"fontSize": "24px"}, "flowchart": {"htmlLabels": true, "wrappingWidth": 400, "nodeSpacing": 40, "rankSpacing": 50, "padding": 20}}}%%
+flowchart TD
     IN["in_idx (B,T)"] --> EMB["tok_emb + pos_emb<br/>(B,T,C)"]
     EMB --> DROP["drop_emb<br/>(B,T,C)"]
     DROP --> BLOCKS["trf_blocks<br/>(B,T,C)"]
@@ -262,6 +263,7 @@ idx = torch.cat((idx, next_token), dim=1)
 `train.py`의 `generate`는 temperature=0이면 greedy, `temperature>0`이면 softmax 후 multinomial, `top_k`가 있으면 상위 k만 남긴다. `generate_text_simple`은 greedy만 지원한다. 생성은 매 스텝 전체 문맥을 다시 넣는 단순 구현이고, 실제로는 KV cache로 줄일 수 있어.
 
 ```mermaid
+%%{init: {"themeVariables": {"fontSize": "24px"}, "flowchart": {"htmlLabels": true, "wrappingWidth": 400, "nodeSpacing": 40, "rankSpacing": 50, "padding": 20}}}%%
 flowchart LR
     TOK["token_ids<br/>[t0,t1,t2,t3]"] --> IN["input<br/>[t0,t1,t2]"]
     TOK --> TGT["target<br/>[t1,t2,t3]"]
@@ -271,7 +273,7 @@ flowchart LR
 ```
 
 ```mermaid
-%%{init: {"themeVariables": {"fontSize": "16px"}, "flowchart": {"htmlLabels": true, "wrappingWidth": 320, "nodeSpacing": 34, "rankSpacing": 42, "padding": 32}}}%%
+%%{init: {"themeVariables": {"fontSize": "24px"}, "flowchart": {"htmlLabels": true, "wrappingWidth": 400, "nodeSpacing": 45, "rankSpacing": 55, "padding": 24}}}%%
 flowchart TD
     HEAD["Day 6 한눈에 보기의 HEAD<br/>logits (B,T,V)"] --> BRANCH{"학습?"}
     BRANCH -->|"학습"| LOSS["cross-entropy<br/>L = -log p_target"]
@@ -491,3 +493,39 @@ loss = row_loss.mean()                     # scalar
 - greedy는 `argmax(logits)`로 충분(softmax 순서 보존). sampling은 `softmax` -> `multinomial`.
 - `max_new_tokens`는 새 토큰 개수(루프 횟수). 총 길이 `T0 + max_new_tokens` (EOS 전). `context_size`는 입력 창 최대 길이로 다른 개념.
 - `context_length`(설정 이름과 일치), `max_context_length`, `block_size`, `window_size` 같은 이름을 쓸 수 있어. `max_length`는 `max_new_tokens`와 헷갈릴 수 있어.
+
+## 12. 오늘 질문 보충: device, N/V, multinomial
+
+### 1) 위치 인덱스와 device
+
+- 위치 인덱스는 `0..T-1`인 정수 텐서야. `torch.arange(T, device=in_idx.device)`로 만들어.
+- `in_idx`는 이미 모델/데이터가 있는 디바이스에 있어. `in_idx.device`는 “이 입력이 CPU인지 GPU인지”를 알려줘. `arange`에 그 device를 주면 위치 텐서도 같은 디바이스에 생겨.
+- 디바이스가 다르면 `pos_emb(pos_idx)`나 `tok_emb + pos_emb`에서 device mismatch 오류가 나. 모델 파라미터는 이미 `.to(DEVICE)`로 디바이스에 있어.
+- `forward` 안에서 `in_idx`를 디바이스로 옮기는 게 아니야. 학습 루프가 배치를 `.to(device)`로 옮겨. `forward`는 이미 디바이스에 있는 입력의 device를 보고 위치를 맞추는 거야.
+- `device`는 데이터 입력이 아니라 “이 텐서가 사는 하드웨어 위치”야. 모델도 같은 device에 있어야 해.
+
+### 2) N, V, target index
+
+- `logits (B,T,V)`에서 `N = B*T`, `C = V = vocab_size`.
+- `N`은 행 수, `V`는 한 행의 클래스 수야. `N`은 다음 토큰 예측의 총 개수: 배치 B개 시퀀스 × 각 시퀀스의 T개 위치.
+- `target (B,T)`는 각 위치의 정답 토큰 ID. `target.view(-1)`은 `(N,)` 클래스 인덱스. one-hot이 아니야. `F.cross_entropy`는 각 행에서 그 인덱스의 log 확률만 골라.
+- `F.cross_entropy` 내부: `log_softmax`로 각 행을 V개 확률로 바꾸고, target 인덱스의 log 확률을 골라, 음수를 내고, N개 행의 평균을 내.
+- V는 손실 평균의 분모가 아니야. 손실은 행마다 하나이고, V는 그 행 안에서 클래스 후보 수야. 평균을 내는 건 N개 행이야. V까지 평균 내면 클래스 점수 전체를 평균 내는 게 되어 CE가 아니야.
+- `view(-1,V)`에서 V를 없애면 안 되는 이유: CE의 클래스 축이 마지막 축이어야 해. V를 없애면 어떤 축이 클래스인지 알 수 없어.
+- 예시: `B=2,T=3,V=5` -> `N=6`, 각 행 5개 클래스. 6개 행 loss의 평균.
+- `ln(V)` 기준선: uniform이면 각 클래스 확률 `1/V`, CE `-ln(1/V)=ln(V)`. V=200 -> 5.30, V=300 -> 5.70.
+
+### 3) generate의 min/ctx/T0
+
+- `idx (B,T0)`: 지금까지 만든 token ID 시퀀스. T0는 시작 길이.
+- `idx_cond = idx[:, -context_size:]`: 최근 `min(T0, context_size)`개. `ctx = min(T0, context_size)`.
+- `context_size`는 모델의 최대 입력 길이(위치 임베딩 크기/문맥 창). `T0`는 현재 길이. `T0`가 더 크면 뒤에서 잘라서 최근 `context_size`만 보여줘.
+- `logits[:, -1, :]`: 배치 전체를 유지하고 시간축 마지막 위치만 뽑아 `(B,V)`. 이 위치의 logits가 “다음 토큰” 예측이야.
+- 위치는 `idx`에 저장되지 않아. 모델이 `arange(seq_len)`으로 새로 만들어. 그래서 `device=in_idx.device`가 중요해.
+- `max_new_tokens`는 새로 만들 토큰 수(루프 횟수). 최종 길이는 `T0 + max_new_tokens` (EOS 전). `context_size`는 입력 창 최대 길이라 다른 개념.
+
+### 4) greedy vs sampling
+
+- greedy: `argmax(logits)`로 가장 큰 점수 하나. softmax는 단조라서 `argmax(softmax(logits))`와 결과가 같아. 그래서 greedy에서는 softmax를 생략해도 돼.
+- sampling: `softmax(logits)`로 확률 분포 `(B,V)`를 만들고 `torch.multinomial(probs, num_samples=1)`로 확률에 비례해 토큰 ID 하나 `(B,1)`을 뽑아. 항상 최빈값을 고르는 게 아니라 확률적으로 뽑아. temperature는 분포의 날카로움, top-k는 후보 제한이야.
+- `multinomial`은 “이 분포에서 하나를 뽑는다”는 뜻이야. 확률 합이 1이어야 하고, 각 토큰의 선택 확률이 그 확률값과 같아.
