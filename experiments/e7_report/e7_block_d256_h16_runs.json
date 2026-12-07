@@ -1,0 +1,118 @@
+{
+ "runs": {
+  "d256_h16_L4_s0": {
+   "arch": "blockgpt_light",
+   "scale": "light",
+   "emb_dim": 256,
+   "heads": 16,
+   "n_layers": 4,
+   "seed": 0,
+   "steps": 300,
+   "params": 3701248,
+   "final_val": 5.136975,
+   "best_val": 5.136975,
+   "best_step": 300,
+   "final_train": 4.777222,
+   "ms_per_step": 366.818,
+   "val_log": [
+    {
+     "step": 1,
+     "val": 7.035644,
+     "train": 7.02565
+    },
+    {
+     "step": 100,
+     "val": 6.188035,
+     "train": 6.184455
+    },
+    {
+     "step": 200,
+     "val": 5.604711,
+     "train": 5.402061
+    },
+    {
+     "step": 300,
+     "val": 5.136975,
+     "train": 4.777222
+    }
+   ],
+   "key": "d256_h16_L4_s0"
+  },
+  "d256_h16_L8_s0": {
+   "arch": "blockgpt_light",
+   "scale": "light",
+   "emb_dim": 256,
+   "heads": 16,
+   "n_layers": 8,
+   "seed": 0,
+   "steps": 300,
+   "params": 6857216,
+   "final_val": 5.00136,
+   "best_val": 5.00136,
+   "best_step": 300,
+   "final_train": 4.606118,
+   "ms_per_step": 348.705,
+   "val_log": [
+    {
+     "step": 1,
+     "val": 7.010766,
+     "train": 7.024941
+    },
+    {
+     "step": 100,
+     "val": 6.129972,
+     "train": 6.105944
+    },
+    {
+     "step": 200,
+     "val": 5.369265,
+     "train": 5.125861
+    },
+    {
+     "step": 300,
+     "val": 5.00136,
+     "train": 4.606118
+    }
+   ],
+   "key": "d256_h16_L8_s0"
+  },
+  "d256_h16_L12_s0": {
+   "arch": "blockgpt_light",
+   "scale": "light",
+   "emb_dim": 256,
+   "heads": 16,
+   "n_layers": 12,
+   "seed": 0,
+   "steps": 300,
+   "params": 10013184,
+   "final_val": 4.949071,
+   "best_val": 4.949071,
+   "best_step": 300,
+   "final_train": 4.479873,
+   "ms_per_step": 384.056,
+   "val_log": [
+    {
+     "step": 1,
+     "val": 6.970356,
+     "train": 6.980092
+    },
+    {
+     "step": 100,
+     "val": 6.036893,
+     "train": 5.965231
+    },
+    {
+     "step": 200,
+     "val": 5.265458,
+     "train": 4.960248
+    },
+    {
+     "step": 300,
+     "val": 4.949071,
+     "train": 4.479873
+    }
+   ],
+   "key": "d256_h16_L12_s0"
+  }
+ }
+}
