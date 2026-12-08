@@ -1,0 +1,78 @@
+{
+ "n_train": 6000,
+ "n_val": 2000,
+ "n_test": 10000,
+ "settings": {
+  "word 1-2gram C=0.5": {
+   "features": 5321,
+   "train_acc": 0.8546666666666667,
+   "train_loss": 0.5202487248951695,
+   "val_acc": 0.7235,
+   "val_loss": 0.5765890815757333,
+   "test_acc": 0.7145,
+   "test_loss": 0.5812831211768589,
+   "sec": 0.8
+  },
+  "word 1-2gram C=1.0": {
+   "features": 5321,
+   "train_acc": 0.8745,
+   "train_loss": 0.45735678317809153,
+   "val_acc": 0.7245,
+   "val_loss": 0.5477896353624465,
+   "test_acc": 0.718,
+   "test_loss": 0.5530498131814138,
+   "sec": 0.6
+  },
+  "word 1-2gram C=3.0": {
+   "features": 5321,
+   "train_acc": 0.8936666666666667,
+   "train_loss": 0.3567875465260168,
+   "val_acc": 0.73,
+   "val_loss": 0.5173262804599227,
+   "test_acc": 0.719,
+   "test_loss": 0.5239254054903368,
+   "sec": 1.0
+  },
+  "char 2-4gram C=0.5": {
+   "features": 43676,
+   "train_acc": 0.9021666666666667,
+   "train_loss": 0.4523578457154804,
+   "val_acc": 0.7995,
+   "val_loss": 0.5113625440499685,
+   "test_acc": 0.7985,
+   "test_loss": 0.5155676669960086,
+   "sec": 2.7
+  },
+  "char 2-4gram C=1.0": {
+   "features": 43676,
+   "train_acc": 0.9321666666666667,
+   "train_loss": 0.3767771240759324,
+   "val_acc": 0.808,
+   "val_loss": 0.47141547408056017,
+   "test_acc": 0.8044,
+   "test_loss": 0.47483680332540035,
+   "sec": 3.0
+  },
+  "char 2-4gram C=3.0": {
+   "features": 43676,
+   "train_acc": 0.9728333333333333,
+   "train_loss": 0.2546106299259139,
+   "val_acc": 0.8125,
+   "val_loss": 0.4278659566496497,
+   "test_acc": 0.8105,
+   "test_loss": 0.4289593429485708,
+   "sec": 3.3
+  }
+ },
+ "best": {
+  "name": "char 2-4gram C=3.0",
+  "features": 43676,
+  "train_acc": 0.9728333333333333,
+  "train_loss": 0.2546106299259139,
+  "val_acc": 0.8125,
+  "val_loss": 0.4278659566496497,
+  "test_acc": 0.8105,
+  "test_loss": 0.4289593429485708,
+  "sec": 3.3
+ }
+}

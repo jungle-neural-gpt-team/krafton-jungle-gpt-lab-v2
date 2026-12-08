@@ -101,9 +101,30 @@ def cmd_pretrain(a):
     print(f"train {len(tr)} batches/epoch, val {len(va)} batches, device={device}", flush=True)
 
     store = json.loads(PRETRAIN_JSON.read_text()) if PRETRAIN_JSON.exists() else {}
+    import wandb
+
     for name in a.backbones:
         cfg = BACKBONES[name]
         set_all_seeds(0)
+        run = wandb.init(
+            project=os.environ.get("WANDB_PROJECT", "e8_pretrain"),
+            entity=os.environ.get("WANDB_ENTITY"),
+            name=name,
+            config={
+                "backbone": name,
+                "max_steps": a.max_steps,
+                "eval_every": a.eval_every,
+                "patience": a.patience,
+                "context_length": ctx,
+                "batch_size": LIGHT_TRAIN["batch_size"],
+                "learning_rate": LIGHT_TRAIN["learning_rate"],
+                "weight_decay": LIGHT_TRAIN["weight_decay"],
+                "emb_dim": cfg["emb_dim"],
+                "n_layers": cfg["n_layers"],
+                "n_heads": cfg["n_heads"],
+            },
+            reinit=True,
+        )
         model = GPTModel(cfg).to(device)
         opt = torch.optim.AdamW(model.parameters(), lr=LIGHT_TRAIN["learning_rate"],
                                 weight_decay=LIGHT_TRAIN["weight_decay"])
@@ -126,6 +147,17 @@ def cmd_pretrain(a):
                         torch.save({"model_state_dict": model.state_dict(), "config": cfg}, ckpt_path(name))
                     else:
                         bad += 1
+                    elapsed = time.perf_counter() - t0
+                    rate = step / max(elapsed, 1e-9)
+                    eta = max(0, (a.max_steps - step) / max(rate, 1e-9))
+                    wandb.log({
+                        "train/loss": loss.item(),
+                        "val/loss": v,
+                        "val/best": best,
+                        "time/elapsed_s": elapsed,
+                        "time/step_per_s": rate,
+                        "time/eta_s": eta,
+                    }, step=step)
                     print(f"  [{name}] step {step}: train {loss.item():.4f} val {v:.4f} "
                           f"(best {best:.4f} @ {best_step})", flush=True)
                     if bad >= a.patience or step >= a.max_steps:
@@ -139,6 +171,11 @@ def cmd_pretrain(a):
                        "best_step": best_step, "stopped_step": step,
                        "sec": round(time.perf_counter() - t0, 1), "log": log}
         PRETRAIN_JSON.write_text(json.dumps(store, ensure_ascii=False, indent=1))
+        wandb.summary["best_val"] = best
+        wandb.summary["best_step"] = best_step
+        wandb.summary["stopped_step"] = step
+        wandb.summary["sec"] = round(time.perf_counter() - t0, 1)
+        wandb.finish()
         print(f"== {name}: best val {best:.4f} @ step {best_step} → {ckpt_path(name).name}", flush=True)
 
 
@@ -225,7 +262,10 @@ def train_classifier(config, train_enc, val_enc, pad_id, device, report=None, se
             torch.nn.utils.clip_grad_norm_(params, 1.0)
             opt.step()
         val_loss, val_acc = cls_eval(model, val_enc, pad_id, config["loss"], device)
-        row = {"epoch": epoch, "val_loss": val_loss, "val_acc": val_acc,
+        # train 지표도 같은 cls_eval로 잰다. 전체 6000개는 느려서 val과 같은 개수만 본다.
+        train_loss, train_acc = cls_eval(model, train_enc[:len(val_enc)], pad_id, config["loss"], device)
+        row = {"epoch": epoch, "train_loss": train_loss, "train_acc": train_acc,
+               "val_loss": val_loss, "val_acc": val_acc,
                "trainable": sum(p.numel() for p in params), "sec_epoch": time.perf_counter() - t0}
         hist.append(row)
         if report:
@@ -318,6 +358,8 @@ def cmd_tune(a):
                      "best_val_acc": round(float(df.loc[best_i, "val_acc"]), 4),
                      "best_epoch": int(df.loc[best_i, "epoch"]),
                      "val_loss_at_best": round(float(df.loc[best_i, "val_loss"]), 4),
+                     "train_acc_at_best": round(float(df.loc[best_i, "train_acc"]), 4),
+                     "train_loss_at_best": round(float(df.loc[best_i, "train_loss"]), 4),
                      "epochs_run": int(df["epoch"].max()),
                      "trainable": int(df["trainable"].iloc[0]),
                      "sec_epoch": round(float(df["sec_epoch"].mean()), 1)})
@@ -348,11 +390,21 @@ def cmd_final(a):
     te = load_sentiment_jsonl(DATA / "nsmc_sentiment_test.jsonl", limit=a.n_test)
     te_enc = encode_rows(te, tok, LIGHT_CONFIG["context_length"])
     out = {"config": config, "n_test": len(te_enc), "seeds": {}}
+    best_acc = -1.0
     for seed in a.seeds:
         model, hist = train_classifier(config, tr_enc, va_enc, tok.get_pad_id(), device, seed=seed)
         test_loss, test_acc = cls_eval(model, te_enc, tok.get_pad_id(), config["loss"], device)
-        out["seeds"][seed] = {"val_acc": hist[-1]["val_acc"], "test_acc": test_acc, "test_loss": test_loss}
-        print(f"seed {seed}: val acc {hist[-1]['val_acc']:.4f} | test acc {test_acc:.4f}", flush=True)
+        last = hist[-1]
+        out["seeds"][seed] = {"train_loss": last["train_loss"], "train_acc": last["train_acc"],
+                              "val_loss": last["val_loss"], "val_acc": last["val_acc"],
+                              "test_loss": test_loss, "test_acc": test_acc}
+        if test_acc > best_acc:       # 가장 좋은 시드의 분류기를 저장해 둔다
+            best_acc = test_acc
+            torch.save({"model_state_dict": model.state_dict(), "config": config, "seed": seed},
+                       DATA / "e8_classifier.pth")
+        print(f"seed {seed}: train {last['train_loss']:.4f}/{last['train_acc']:.4f} | "
+              f"val {last['val_loss']:.4f}/{last['val_acc']:.4f} | "
+              f"test {test_loss:.4f}/{test_acc:.4f}", flush=True)
     accs = [v["test_acc"] for v in out["seeds"].values()]
     out["test_acc_mean"] = sum(accs) / len(accs)
     out["test_acc_range"] = [min(accs), max(accs)]

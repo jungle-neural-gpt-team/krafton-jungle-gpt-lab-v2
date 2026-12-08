@@ -1,0 +1,43 @@
+{
+ "config": {
+  "backbone": "light",
+  "unfreeze": "all",
+  "loss": "bce",
+  "lr": 0.001,
+  "batch_size": 32,
+  "weight_decay": 0.1,
+  "epochs": 3
+ },
+ "n_test": 10000,
+ "seeds": {
+  "0": {
+   "train_loss": 0.42964078402519223,
+   "train_acc": 0.835,
+   "val_loss": 0.6126646151542664,
+   "val_acc": 0.6715,
+   "test_loss": 0.5941441164016724,
+   "test_acc": 0.6778
+  },
+  "1": {
+   "train_loss": 0.3738085377216339,
+   "train_acc": 0.844,
+   "val_loss": 0.6284451398849488,
+   "val_acc": 0.672,
+   "test_loss": 0.6190932199954987,
+   "test_acc": 0.6761
+  },
+  "2": {
+   "train_loss": 0.33086969566345215,
+   "train_acc": 0.8585,
+   "val_loss": 0.6761029679775238,
+   "val_acc": 0.689,
+   "test_loss": 0.6686388997077942,
+   "test_acc": 0.6877
+  }
+ },
+ "test_acc_mean": 0.6805333333333333,
+ "test_acc_range": [
+  0.6761,
+  0.6877
+ ]
+}
