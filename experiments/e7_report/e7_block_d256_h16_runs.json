@@ -3,8 +3,8 @@
   "d256_h16_L4_s0": {
    "arch": "blockgpt_light",
    "scale": "light",
-   "emb_dim": 128,
-   "heads": 4,
+   "emb_dim": 256,
+   "heads": 16,
    "n_layers": 4,
    "seed": 0,
    "steps": 300,
@@ -41,8 +41,8 @@
   "d256_h16_L8_s0": {
    "arch": "blockgpt_light",
    "scale": "light",
-   "emb_dim": 128,
-   "heads": 4,
+   "emb_dim": 256,
+   "heads": 16,
    "n_layers": 8,
    "seed": 0,
    "steps": 300,
@@ -79,8 +79,8 @@
   "d256_h16_L12_s0": {
    "arch": "blockgpt_light",
    "scale": "light",
-   "emb_dim": 128,
-   "heads": 4,
+   "emb_dim": 256,
+   "heads": 16,
    "n_layers": 12,
    "seed": 0,
    "steps": 300,

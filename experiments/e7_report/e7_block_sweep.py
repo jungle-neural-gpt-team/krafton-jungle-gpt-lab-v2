@@ -73,8 +73,8 @@ def run_one(n_layers, seed, data, device, steps, eval_every, emb_dim, heads):
     return {
         "arch": "blockgpt_light",
         "scale": "light",
-        "emb_dim": LIGHT_CONFIG["emb_dim"],
-        "heads": LIGHT_CONFIG["n_heads"],
+        "emb_dim": emb_dim,
+        "heads": heads,
         "n_layers": n_layers,
         "seed": seed,
         "steps": steps,
