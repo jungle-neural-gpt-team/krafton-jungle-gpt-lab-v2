@@ -94,9 +94,16 @@ def lm_eval(model, loader, device, max_batches=None):
 def cmd_pretrain(a):
     device = torch.device(a.device)
     tok = load_tokenizer()
-    n_chars = a.lm_chars or LIGHT_DATA["chars"]
+    if a.lm_chars is None:
+        n_chars = LIGHT_DATA["chars"]        # 기본 10만 자
+    elif a.lm_chars <= 0:
+        n_chars = None                        # 전체 (슬라이스에 None을 주면 끝까지)
+    else:
+        n_chars = a.lm_chars
     corpus = (DATA / "nsmc_lm_train.txt").read_text(encoding="utf-8")[:n_chars]
-    val_corpus = (DATA / "nsmc_lm_val.txt").read_text(encoding="utf-8")[:n_chars // 5]
+    val_corpus = (DATA / "nsmc_lm_val.txt").read_text(encoding="utf-8")[
+        :(n_chars // 5) if n_chars else None]
+    print(f"사전 학습 글자 수: train {len(corpus):,} / val {len(val_corpus):,}", flush=True)
     ctx = LIGHT_CONFIG["context_length"]
     tr = create_dataloader_v1(corpus, tok, batch_size=LIGHT_TRAIN["batch_size"], max_length=ctx,
                               stride=ctx, drop_last=True, shuffle=True)
