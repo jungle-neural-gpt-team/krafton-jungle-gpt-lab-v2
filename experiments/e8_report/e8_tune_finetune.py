@@ -50,6 +50,9 @@ from train import calc_loss_batch as lm_loss_batch  # noqa: E402
 BACKBONES = {
     "light": {**LIGHT_CONFIG},
     "e7best": {**LIGHT_CONFIG, "emb_dim": 384, "n_layers": 8, "n_heads": 4},
+    # 데이터를 늘렸을 때 최적 크기가 커지는지 보려고 더 넓은 쪽을 하나 둔다.
+    # E7 표에서 블록 8 기준 차원 512가 4.740으로 384(4.743)보다 근소하게 낮았다.
+    "e7wide": {**LIGHT_CONFIG, "emb_dim": 512, "n_layers": 8, "n_heads": 8},
 }
 PRETRAIN_JSON = HERE / "e8_pretrain.json"
 TUNE_CSV = HERE / "e8_tune_trials.csv"
@@ -91,8 +94,9 @@ def lm_eval(model, loader, device, max_batches=None):
 def cmd_pretrain(a):
     device = torch.device(a.device)
     tok = load_tokenizer()
-    corpus = (DATA / "nsmc_lm_train.txt").read_text(encoding="utf-8")[:LIGHT_DATA["chars"]]
-    val_corpus = (DATA / "nsmc_lm_val.txt").read_text(encoding="utf-8")[:LIGHT_DATA["chars"] // 5]
+    n_chars = a.lm_chars or LIGHT_DATA["chars"]
+    corpus = (DATA / "nsmc_lm_train.txt").read_text(encoding="utf-8")[:n_chars]
+    val_corpus = (DATA / "nsmc_lm_val.txt").read_text(encoding="utf-8")[:n_chars // 5]
     ctx = LIGHT_CONFIG["context_length"]
     tr = create_dataloader_v1(corpus, tok, batch_size=LIGHT_TRAIN["batch_size"], max_length=ctx,
                               stride=ctx, drop_last=True, shuffle=True)
@@ -504,6 +508,8 @@ def main():
 
     p = sub.add_parser("pretrain")
     p.add_argument("--backbones", nargs="+", default=list(BACKBONES))
+    p.add_argument("--lm-chars", type=int, default=None,
+                   help="사전 학습에 쓸 글자 수. 생략하면 LIGHT_DATA의 10만 자. 0이면 전체")
     p.add_argument("--max-steps", type=int, default=1500)
     p.add_argument("--eval-every", type=int, default=25)
     p.add_argument("--patience", type=int, default=6, help="val이 이 횟수만큼 연속으로 안 좋아지면 멈춤")
