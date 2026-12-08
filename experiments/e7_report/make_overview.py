@@ -70,9 +70,9 @@ curve(c, run[16], RED, "d128 · 블록 16개", lw=2)
 if w:
     curve(c, w, PURPLE, "d256 · 블록 4개", lw=3)
 c.axhline(4.81, color=GRAY, ls="--", lw=1)
-c.text(160, 4.803, "최저 손실 ≈ 4.81", fontsize=9, color=GRAY, va="top")
+c.text(160, 4.803, "차원 128의 최저 손실 ≈ 4.81", fontsize=9, color=GRAY, va="top")
 c.set_ylim(*YLIM); c.set_xlim(150, 1850)
-c.set_title("③ 차원을 256으로 넓히면 같은 최저 손실에 더 빨리 닿고, 과대적합도 더 크다", fontsize=12, fontweight="bold")
+c.set_title("③ 차원을 256으로 넓히면 더 빨리 내려가고, 과대적합도 더 크다", fontsize=12, fontweight="bold")
 
 for ax in (a, c):
     ax.set_xlabel("학습 step")
