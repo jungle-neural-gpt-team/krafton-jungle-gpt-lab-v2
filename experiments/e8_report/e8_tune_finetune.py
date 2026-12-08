@@ -286,10 +286,40 @@ def _ray_report():
         return report
 
 
+def _wandb_run(config):
+    """trial 하나를 W&B run 하나로 남긴다. 로그인이 없거나 실패하면 None을 돌려주고 그냥 넘어간다."""
+    if os.environ.get("WANDB_DISABLED", "").lower() in ("1", "true"):
+        return None
+    try:
+        import wandb
+        return wandb.init(
+            project=os.environ.get("WANDB_PROJECT", "e8_tune"),
+            entity=os.environ.get("WANDB_ENTITY"),
+            name=f"{config['backbone']}-{config['unfreeze']}-{config['loss']}-lr{config['lr']:g}",
+            group=f"{config['backbone']}-{config['unfreeze']}",
+            config=config,
+            reinit=True,
+        )
+    except Exception as e:                      # 로그인 없음, 네트워크 없음 등
+        print(f"wandb 사용 안 함: {e}", flush=True)
+        return None
+
+
 def trainable(config, train_enc=None, val_enc=None, pad_id=0, threads=2, device="cpu"):
     torch.set_num_threads(threads)
     report = _ray_report()
-    train_classifier(config, train_enc, val_enc, pad_id, torch.device(device), report=report)
+    run = _wandb_run(config)
+
+    def report_and_log(row):
+        if run is not None:
+            run.log({"train/loss": row["train_loss"], "train/acc": row["train_acc"],
+                     "val/loss": row["val_loss"], "val/acc": row["val_acc"],
+                     "sec_epoch": row["sec_epoch"]}, step=row["epoch"])
+        report(row)
+
+    train_classifier(config, train_enc, val_enc, pad_id, torch.device(device), report=report_and_log)
+    if run is not None:
+        run.finish()
 
 
 def load_cls_data(tok, n_train, n_val):
@@ -329,10 +359,15 @@ def cmd_tune(a):
         "weight_decay": 0.1,
         "epochs": a.epochs,
     }
-    # worker 프로세스도 src/를 import할 수 있게 경로를 넘긴다
+    # worker 프로세스도 src/를 import하고 같은 W&B 설정을 쓰도록 경로와 환경변수를 넘긴다
     pypath = os.pathsep.join([str(ROOT / "src"), str(HERE), os.environ.get("PYTHONPATH", "")])
+    env_vars = {"PYTHONPATH": pypath}
+    for k in ("WANDB_PROJECT", "WANDB_ENTITY", "WANDB_MODE", "WANDB_DISABLED", "WANDB_DIR",
+              "WANDB_BASE_URL", "WANDB_API_KEY"):
+        if os.environ.get(k):
+            env_vars[k] = os.environ[k]
     ray.init(ignore_reinit_error=True, include_dashboard=False, num_cpus=a.num_cpus,
-             runtime_env={"env_vars": {"PYTHONPATH": pypath}})
+             runtime_env={"env_vars": env_vars})
     fn = tune.with_parameters(trainable, train_enc=tr_enc, val_enc=va_enc, pad_id=tok.get_pad_id(),
                               threads=a.cpus_per_trial, device=a.device)
     tuner = tune.Tuner(
