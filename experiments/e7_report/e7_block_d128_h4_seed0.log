@@ -1,0 +1,39 @@
+train 시퀀스 641개 (배치 80개/epoch), val 배치 16개
+train batches/epoch: 80, val batches: 16
+device=mps
+대상 4개 중 남은 4개
+[1/4] L4 s0
+    L4 s0 step 300/1500: train 5.9866, val 6.0513
+    L4 s0 step 600/1500: train 4.9980, val 5.2833
+    L4 s0 step 900/1500: train 4.4236, val 4.9623
+    L4 s0 step 1200/1500: train 4.0946, val 4.8569
+    L4 s0 step 1500/1500: train 3.7807, val 4.8550
+    완료 L4 s0: best=4.8550 final=4.8550 62.4 ms/step
+[2/4] L8 s0
+    L8 s0 step 300/1500: train 5.7100, val 5.8307
+    L8 s0 step 600/1500: train 4.8259, val 5.0842
+    L8 s0 step 900/1500: train 4.3417, val 4.8694
+    L8 s0 step 1200/1500: train 3.9192, val 4.8172
+    L8 s0 step 1500/1500: train 3.5806, val 4.8599
+    완료 L8 s0: best=4.8172 final=4.8599 108.2 ms/step
+[3/4] L12 s0
+    L12 s0 step 300/1500: train 5.5452, val 5.6937
+    L12 s0 step 600/1500: train 4.5883, val 4.9966
+    L12 s0 step 900/1500: train 4.0978, val 4.8413
+    L12 s0 step 1200/1500: train 3.7499, val 4.8110
+    L12 s0 step 1500/1500: train 3.3291, val 4.8798
+    완료 L12 s0: best=4.8110 final=4.8798 145.0 ms/step
+[4/4] L16 s0
+    L16 s0 step 300/1500: train 5.3751, val 5.5830
+    L16 s0 step 600/1500: train 4.4689, val 4.9682
+    L16 s0 step 900/1500: train 4.0393, val 4.8306
+    L16 s0 step 1200/1500: train 3.6881, val 4.8139
+    L16 s0 step 1500/1500: train 3.2824, val 4.8999
+    완료 L16 s0: best=4.8139 final=4.8999 194.6 ms/step
+
+=== 요약 (d128_h4) ===
+  L4: mean=4.8550 min=4.8550 max=4.8550 n=1
+  L8: mean=4.8599 min=4.8599 max=4.8599 n=1
+  L12: mean=4.8798 min=4.8798 max=4.8798 n=1
+  L16: mean=4.8999 min=4.8999 max=4.8999 n=1
+저장: experiments/e7_report/e7_block_d128_h4_seed0.json
