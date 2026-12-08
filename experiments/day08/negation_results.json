@@ -1,0 +1,249 @@
+{
+  "seed": 42,
+  "context": 64,
+  "classifier_validation": {
+    "loss": 0.6617086601257324,
+    "accuracy": 0.6325,
+    "correct": 506
+  },
+  "groups": {
+    "positive_base": {
+      "pairs": [
+        {
+          "base": "연기가 좋았다.",
+          "negated": "연기가 좋지 않았다.",
+          "base_positive": 0.7277194857597351,
+          "negated_positive": 0.5238657593727112,
+          "delta": -0.20385372638702393,
+          "expected_direction": -1,
+          "matches_direction": true,
+          "base_label": 1,
+          "negated_label": 1
+        },
+        {
+          "base": "이 영화는 재미있었다.",
+          "negated": "이 영화는 재미있지 않았다.",
+          "base_positive": 0.9076368808746338,
+          "negated_positive": 0.4944387972354889,
+          "delta": -0.4131980836391449,
+          "expected_direction": -1,
+          "matches_direction": true,
+          "base_label": 1,
+          "negated_label": 0
+        },
+        {
+          "base": "결말이 만족스러웠다.",
+          "negated": "결말이 만족스럽지 않았다.",
+          "base_positive": 0.4469722509384155,
+          "negated_positive": 0.5483065843582153,
+          "delta": 0.1013343334197998,
+          "expected_direction": -1,
+          "matches_direction": false,
+          "base_label": 0,
+          "negated_label": 1
+        },
+        {
+          "base": "영화가 감동적이었다.",
+          "negated": "영화가 감동적이지 않았다.",
+          "base_positive": 0.8706759214401245,
+          "negated_positive": 0.4242500066757202,
+          "delta": -0.4464259147644043,
+          "expected_direction": -1,
+          "matches_direction": true,
+          "base_label": 1,
+          "negated_label": 0
+        },
+        {
+          "base": "영상이 아름다웠다.",
+          "negated": "영상이 아름답지 않았다.",
+          "base_positive": 0.5667088031768799,
+          "negated_positive": 0.469502329826355,
+          "delta": -0.0972064733505249,
+          "expected_direction": -1,
+          "matches_direction": true,
+          "base_label": 1,
+          "negated_label": 0
+        },
+        {
+          "base": "등장인물이 매력적이었다.",
+          "negated": "등장인물이 매력적이지 않았다.",
+          "base_positive": 0.9057033658027649,
+          "negated_positive": 0.7936205863952637,
+          "delta": -0.11208277940750122,
+          "expected_direction": -1,
+          "matches_direction": true,
+          "base_label": 1,
+          "negated_label": 1
+        },
+        {
+          "base": "연출이 훌륭했다.",
+          "negated": "연출이 훌륭하지 않았다.",
+          "base_positive": 0.6521828770637512,
+          "negated_positive": 0.8084918260574341,
+          "delta": 0.15630894899368286,
+          "expected_direction": -1,
+          "matches_direction": false,
+          "base_label": 1,
+          "negated_label": 1
+        },
+        {
+          "base": "이 영화가 마음에 들었다.",
+          "negated": "이 영화가 마음에 들지 않았다.",
+          "base_positive": 0.8878920674324036,
+          "negated_positive": 0.6684380173683167,
+          "delta": -0.21945405006408691,
+          "expected_direction": -1,
+          "matches_direction": true,
+          "base_label": 1,
+          "negated_label": 1
+        },
+        {
+          "base": "이 영화에 만족했다.",
+          "negated": "이 영화에 만족하지 않았다.",
+          "base_positive": 0.675646185874939,
+          "negated_positive": 0.47551366686820984,
+          "delta": -0.20013251900672913,
+          "expected_direction": -1,
+          "matches_direction": true,
+          "base_label": 1,
+          "negated_label": 0
+        },
+        {
+          "base": "이 영화는 볼 만했다.",
+          "negated": "이 영화는 볼 만하지 않았다.",
+          "base_positive": 0.47929510474205017,
+          "negated_positive": 0.2710919678211212,
+          "delta": -0.20820313692092896,
+          "expected_direction": -1,
+          "matches_direction": true,
+          "base_label": 0,
+          "negated_label": 0
+        }
+      ],
+      "longest_tokens": 13,
+      "matches_direction": 8,
+      "mean_delta": -0.16429134011268615,
+      "label_changes": 5,
+      "unchanged_score": 0
+    },
+    "negative_base": {
+      "pairs": [
+        {
+          "base": "연기가 나빴다.",
+          "negated": "연기가 나쁘지 않았다.",
+          "base_positive": 0.5489084124565125,
+          "negated_positive": 0.48448696732521057,
+          "delta": -0.06442144513130188,
+          "expected_direction": 1,
+          "matches_direction": false,
+          "base_label": 1,
+          "negated_label": 0
+        },
+        {
+          "base": "이 영화는 지루했다.",
+          "negated": "이 영화는 지루하지 않았다.",
+          "base_positive": 0.2822066843509674,
+          "negated_positive": 0.4196608364582062,
+          "delta": 0.13745415210723877,
+          "expected_direction": 1,
+          "matches_direction": true,
+          "base_label": 0,
+          "negated_label": 0
+        },
+        {
+          "base": "결말이 실망스러웠다.",
+          "negated": "결말이 실망스럽지 않았다.",
+          "base_positive": 0.24674957990646362,
+          "negated_positive": 0.30378156900405884,
+          "delta": 0.057031989097595215,
+          "expected_direction": 1,
+          "matches_direction": true,
+          "base_label": 0,
+          "negated_label": 0
+        },
+        {
+          "base": "이 영화를 본 걸 후회했다.",
+          "negated": "이 영화를 본 걸 후회하지 않았다.",
+          "base_positive": 0.13043077290058136,
+          "negated_positive": 0.4582401216030121,
+          "delta": 0.3278093487024307,
+          "expected_direction": 1,
+          "matches_direction": true,
+          "base_label": 0,
+          "negated_label": 0
+        },
+        {
+          "base": "연출이 산만했다.",
+          "negated": "연출이 산만하지 않았다.",
+          "base_positive": 0.45332372188568115,
+          "negated_positive": 0.546388566493988,
+          "delta": 0.09306484460830688,
+          "expected_direction": 1,
+          "matches_direction": true,
+          "base_label": 0,
+          "negated_label": 1
+        },
+        {
+          "base": "장면 전환이 어색했다.",
+          "negated": "장면 전환이 어색하지 않았다.",
+          "base_positive": 0.5215745568275452,
+          "negated_positive": 0.3839757740497589,
+          "delta": -0.13759878277778625,
+          "expected_direction": 1,
+          "matches_direction": false,
+          "base_label": 1,
+          "negated_label": 0
+        },
+        {
+          "base": "결말이 뻔했다.",
+          "negated": "결말이 뻔하지 않았다.",
+          "base_positive": 0.40716102719306946,
+          "negated_positive": 0.4476260244846344,
+          "delta": 0.04046499729156494,
+          "expected_direction": 1,
+          "matches_direction": true,
+          "base_label": 0,
+          "negated_label": 0
+        },
+        {
+          "base": "배경음악이 거슬렸다.",
+          "negated": "배경음악이 거슬리지 않았다.",
+          "base_positive": 0.6105833053588867,
+          "negated_positive": 0.3893284797668457,
+          "delta": -0.22125482559204102,
+          "expected_direction": 1,
+          "matches_direction": false,
+          "base_label": 1,
+          "negated_label": 0
+        },
+        {
+          "base": "이야기가 혼란스러웠다.",
+          "negated": "이야기가 혼란스럽지 않았다.",
+          "base_positive": 0.39646562933921814,
+          "negated_positive": 0.4229794442653656,
+          "delta": 0.02651381492614746,
+          "expected_direction": 1,
+          "matches_direction": true,
+          "base_label": 0,
+          "negated_label": 0
+        },
+        {
+          "base": "영화 보는 시간이 아까웠다.",
+          "negated": "영화 보는 시간이 아깝지 않았다.",
+          "base_positive": 0.2109813094139099,
+          "negated_positive": 0.2001703828573227,
+          "delta": -0.01081092655658722,
+          "expected_direction": 1,
+          "matches_direction": false,
+          "base_label": 0,
+          "negated_label": 0
+        }
+      ],
+      "longest_tokens": 13,
+      "matches_direction": 6,
+      "mean_delta": 0.024825316667556763,
+      "label_changes": 4,
+      "unchanged_score": 0
+    }
+  }
+}

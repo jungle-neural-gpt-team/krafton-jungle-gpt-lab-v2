@@ -1,6 +1,6 @@
 # REPORT — mini GPT LLM 구현
 
-Byte-level BPE부터 GPT 사전 학습, NSMC 감성 분류까지 연결했다. 실행 조건과 일자별 수치는 [실험 목록](experiments/README.md)에 정리했다.
+Byte-level BPE부터 GPT 사전 학습, NSMC 감성 분류까지 연결했다. 전체 테스트 84개를 통과했다. Light에서는 전체 층 분류 미세 튜닝으로 검증 리뷰 800개 중 일부 층 학습보다 22개를 더 맞혔다. 별도의 부정 표현 평가에서는 문장 20쌍 중 14쌍에서 긍정 확률이 기대 방향으로 바뀌었다. [일자별 실험 목록](experiments/README.md)
 
 ## 0. 반·팀원
 
@@ -12,18 +12,15 @@ Byte-level BPE부터 GPT 사전 학습, NSMC 감성 분류까지 연결했다. �
 
 ## 1. 전체 흐름
 
-대표 tensor 상태는 `python tools/selfcheck.py --day 7 --trace`로 확인할 수 있습니다.
+대표 텐서 모양은 `python tools/selfcheck.py --day 7 --trace`로 확인한다.
 
 ```text
-text
--> UTF-8 bytes / BPE token IDs
--> next-token Dataset (input, target)        (B, T) / (B, T)
--> tok_emb + pos_emb                         (B, T, C)
--> causal multi-head self-attention          (B, H, T, T) -> (B, T, C)
--> TransformerBlock x N                      (B, T, C)
--> final_norm -> out_head                    (B, T, V)
--> cross entropy loss / 다음 token 생성
--> out_head 교체 -> 마지막 non-pad 위치 logits (B, 2)
+텍스트 → UTF-8 바이트 → BPE 토큰 ID (B, T)
+  → 토큰·위치 임베딩 (B, T, C)
+  → TransformerBlock들 (인과적 멀티헤드 어텐션, FeedForward)
+  → final_norm (B, T, C)
+    ├─ 어휘 출력층 (B, T, V) → 다음 토큰 loss와 이어 쓰기
+    └─ 분류 출력층 (B, T, 2) → 마지막 유효 위치 (B, 2) → 감성 분류
 ```
 
 사전 학습은 각 토큰 위치에 원문의 다음 ID를 정답으로 둔다. 분류에서는 리뷰 하나에 레이블 하나를 두고, 마지막 유효 위치의 긍정·부정 점수에 cross-entropy를 적용한다.
@@ -74,6 +71,21 @@ Q와 K의 내적을 헤드 차원의 제곱근으로 나눈 뒤 미래 위치를
 - 로컬 Docker CPU 1스레드를 사용했다. Smoke 표의 loss는 노트북 step 0과 60의 중간 로그이고, Light loss는 전체 로더의 시작·종료 배치 loss 평균이다. [Smoke 그래프와 상세 결과](experiments/day07/pretraining_report.md) · [Light loss 그래프](experiments/day08/light_pretraining.png)
 - Light에서 `이 영화는`을 입력하고 40토큰을 greedy로 생성했다. 출력에는 `이 영화는지않는 이영화`처럼 읽을 수 있는 부분과 어색한 연결, 대체 문자가 함께 나타났다.
 - 분류는 Smoke의 리뷰 학습 2,000개·검증 500개·길이 32·2에폭과 Light의 4,000개·800개·길이 64·3에폭을 사용했다. 종료 검증 loss·정확도는 Smoke 일부 `0.7143·48.80%`, Light 일부 `0.7082·60.50%`, Light 전체 `0.6617·63.25%`였다. Light 전체 학습 모델은 `전개가 지루하고 결말도 실망스러웠어요.`를 부정으로 분류했다. [Day 8 실험과 예측 예시](experiments/day08/sentiment_report.md)
+- Light의 학습 범위를 넓히자 정확도가 2.75%p 높아졌고 CPU 학습 시간은 `45.13초 → 59.80초`로 늘었다. 이 비교는 같은 초기값과 데이터에서 실행한 한 시드의 결과다. [미세 튜닝 범위 비교](experiments/day08/sentiment_report.md#e3--light의-일부-층과-전체-층-미세-튜닝)
+- 후속 실험에서는 `않았다`를 붙인 뒤 긍정 확률이 기대 방향으로 바뀌는지 확인했다. 긍정 표현을 부정한 경우 `8/10쌍`에서 하락했고 중앙값은 `−20.20%p`였다. 부정 감성 표현을 부정한 경우 `6/10쌍`에서 상승했고 중앙값은 `+3.35%p`였다. 이 수치는 손으로 만든 문장 20쌍에서의 반응을 나타낸다. [부정 표현 실험과 전체 수치](experiments/day08/negation_report.md)
+
+### VS Code에서 직접 이어 쓰기
+
+VS Code로 기존 Docker 컨테이너에 연결한 뒤 `/workspace`의 통합 터미널에서 실행한다.
+
+```bash
+cd /workspace
+python -m tools.generate_text
+```
+
+`입력>`에 `이 영화는 정말`처럼 문장 앞부분을 넣으면, 저장된 Light 사전 학습 체크포인트가 이어 쓴 토큰 40개를 보여 준다. 다른 문장을 이어서 입력하거나 `/quit`로 종료할 수 있다. 길이는 `--max-new-tokens`로 조절한다. Light는 한 번에 최근 64토큰을 문맥으로 사용한다. 작은 NSMC 사전 학습 모델의 출력에는 반복, 어색한 연결, UTF-8 대체 문자가 나타날 수 있다.
+
+필요한 파일은 `data/day08_light_ckpt.pth`와 제공 Light 어휘 `data/nsmc_bpe_vocab_light.json`이다. 체크포인트를 준비하는 방법은 [Day 8 재현 절차](experiments/day08/sentiment_report.md#재현)에 있다.
 
 ---
 
@@ -94,12 +106,12 @@ AI 사용 자체는 감점 사유가 아닙니다. 사용 사실과 검증 과�
 | 교재 6.5~6.7, Codex | 분류 head·마지막 유효 위치 구현, Smoke·Light 실행과 학습 범위 비교, 보고서 작성 | 과제 스텁과 교재의 분류 방식을 대조 | Day 8 selfcheck와 전체 테스트를 컨테이너에서 실행 |
 | Day 7, Codex | 세 함수의 전체 구현, 추가 체크포인트 평가와 보고서 정리 | Day 7 개념 학습과 실습 계획 작성 | 사용자가 VS Code에서 Smoke 1·3·10에폭을 직접 실행하고 결과를 확인 |
 
-Day 8의 두 TODO 함수 전체와 실험 스크립트는 Codex가 작성했다. 일자별 협업 범위는 각 실험 보고서에 기록했다.
+Day 8의 두 TODO 함수 전체와 실험 스크립트는 Codex가 작성했다. 부정 표현 실험에서 사용자가 문맥에 대한 사전 가설을 제시했고, Codex가 문장 쌍 설계·평가·수치 기록과 대화형 생성 도구 작성을 지원했다. 일자별 협업 범위는 각 실험 보고서에 기록했다.
 
 ---
 
 ## 7. 회고
 
 - Day 7 실험에서 에폭이 늘면서 다음 토큰 예측과 UTF-8 디코딩 결과가 서로 다른 속도로 개선되는 모습을 확인했다.
-- 분류에서 마지막 유효 위치를 쓰는 이유와 미세 튜닝 범위의 의미는 실험과 보고서 이후 교재 6장부터 복습한다.
-- 다음 점검에서는 모델 출력의 마지막 축, padding 위치, 동결한 파라미터의 기울기를 함께 확인한다.
+- Day 8 개념 학습에서 동결된 층도 사전 학습 가중치로 입력마다 계산한다는 점, 리뷰의 마지막 유효 위치에서 분류 점수를 고르는 이유를 확인했다.
+- 후속 실험에서는 검증 정확도와 함께 어떤 문장 변화에 점수가 반응하는지 확인했다. 문장 쌍을 더 다양하게 만들면 같은 반응이 반복되는지 비교할 수 있다.

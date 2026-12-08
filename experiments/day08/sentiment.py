@@ -119,7 +119,7 @@ def train_classifier(initial_model, train_set, val_set, tokenizer, epochs, tune_
         eval_freq=50, eval_iter=5, pad_token_id=pad,
     )
     seconds = perf_counter() - started
-    return {
+    return model, {
         "trainable": sum(parameter.numel() for parameter in trained_params),
         "total": sum(parameter.numel() for parameter in model.parameters()),
         "epochs": epochs, "train_reviews": len(train_set), "val_reviews": len(val_set),
@@ -136,6 +136,15 @@ def train_classifier(initial_model, train_set, val_set, tokenizer, epochs, tune_
     }
 
 
+def load_review_sets(tokenizer, context, n_train, n_val):
+    pad = tokenizer.get_pad_id()
+    return tuple(
+        NSMCDataset(load_sentiment_jsonl(f"data/nsmc_sentiment_{split}.jsonl", limit=limit),
+                    tokenizer, max_length=context, pad_token_id=pad)
+        for split, limit in (("train", n_train), ("val", n_val))
+    )
+
+
 def run_scope_comparison(tokenizer, config, checkpoint, n_train, n_val, epochs, compare_all=False):
     assert_vocab_match(config, tokenizer)
     backbone = GPTModel(config)
@@ -143,20 +152,15 @@ def run_scope_comparison(tokenizer, config, checkpoint, n_train, n_val, epochs, 
     set_seed(SEED)
     initial_model = prepare_for_classification(backbone)
     context = config["context_length"]
-    pad = tokenizer.get_pad_id()
-    train_set, val_set = (
-        NSMCDataset(load_sentiment_jsonl(f"data/nsmc_sentiment_{split}.jsonl", limit=limit),
-                    tokenizer, max_length=context, pad_token_id=pad)
-        for split, limit in (("train", n_train), ("val", n_val))
-    )
+    train_set, val_set = load_review_sets(tokenizer, context, n_train, n_val)
     print(f"Partial tuning | context={context} | train={len(train_set)} | val={len(val_set)}")
-    partial = train_classifier(initial_model, train_set, val_set, tokenizer, epochs)
+    _, partial = train_classifier(initial_model, train_set, val_set, tokenizer, epochs)
     results = {"partial": partial,
                "majority_validation_accuracy": max(sum(row["label"] == label for row in val_set.rows)
                                                    for label in (0, 1)) / len(val_set)}
     if compare_all:
         print("Full tuning | same checkpoint, classification head and batch order")
-        full = train_classifier(initial_model, train_set, val_set, tokenizer, epochs, tune_all=True)
+        _, full = train_classifier(initial_model, train_set, val_set, tokenizer, epochs, tune_all=True)
         assert partial["initial_validation"] == full["initial_validation"]
         results["full"] = full
     return results
