@@ -70,8 +70,17 @@ def set_all_seeds(seed):
     torch.manual_seed(seed)
 
 
-def load_tokenizer():
-    return BPETokenizer(vocab_size=LIGHT_DATA["vocab_size"]).load(str(ROOT / LIGHT_DATA["vocab_path"]))
+def load_tokenizer(fast=False):
+    """fast=True면 FastBPETokenizer를 쓴다. 결과는 같고 encode만 빠르다.
+    긴 텍스트를 한 번에 encode하는 사전 학습에서 차이가 크다 (10만 자 기준 약 20배)."""
+    cls = BPETokenizer
+    if fast:
+        try:
+            from bpe_fast import FastBPETokenizer
+            cls = FastBPETokenizer
+        except ImportError as e:
+            print(f"bpe_fast 사용 안 함: {e}", flush=True)
+    return cls(vocab_size=LIGHT_DATA["vocab_size"]).load(str(ROOT / LIGHT_DATA["vocab_path"]))
 
 
 # --------------------------------------------------------------------------
@@ -93,7 +102,8 @@ def lm_eval(model, loader, device, max_batches=None):
 
 def cmd_pretrain(a):
     device = torch.device(a.device)
-    tok = load_tokenizer()
+    # 사전 학습은 긴 텍스트를 한 번에 encode하므로 기본으로 빠른 토크나이저를 쓴다.
+    tok = load_tokenizer(fast=not a.slow_bpe)
     if a.lm_chars is None:
         n_chars = LIGHT_DATA["chars"]        # 기본 10만 자
     elif a.lm_chars <= 0:
@@ -517,6 +527,8 @@ def main():
     p.add_argument("--backbones", nargs="+", default=list(BACKBONES))
     p.add_argument("--lm-chars", type=int, default=None,
                    help="사전 학습에 쓸 글자 수. 생략하면 LIGHT_DATA의 10만 자. 0이면 전체")
+    p.add_argument("--slow-bpe", action="store_true",
+                   help="기본 BPETokenizer로 encode한다. 생략하면 결과가 같고 더 빠른 FastBPETokenizer를 쓴다")
     p.add_argument("--max-steps", type=int, default=1500)
     p.add_argument("--eval-every", type=int, default=25)
     p.add_argument("--patience", type=int, default=6, help="val이 이 횟수만큼 연속으로 안 좋아지면 멈춤")
