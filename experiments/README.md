@@ -14,8 +14,7 @@
 | Day 6 | [FeedForward의 GELU와 TransformerBlock의 잔차 연결](day06/block_components_report.md) | `python -m experiments.day06.block_components` |
 | Day 7 | [GPT 사전 학습 검증, Smoke·Light 규모 비교와 에폭 비교](day07/pretraining_report.md) | `python -m experiments.day07.pretraining` |
 | Day 7 | [직접 학습한 Smoke 체크포인트의 검증 loss와 한글 생성](day07/pretraining_report.md#e2--같은-smoke-모델의-1에폭과-3에폭-비교) | `python -m experiments.day07.compare_checkpoints` |
-| Day 8 | [NSMC 감성 분류와 부분·전체 미세 튜닝 비교](day08/sentiment_report.md) | `python -m experiments.day08.sentiment` |
-| Day 8 | [부정 표현을 붙인 리뷰의 긍정 확률 비교](day08/negation_report.md) | `python -m experiments.day08.negation` |
+| Day 8 | [NSMC 감성 분류, 미세 튜닝 범위와 부정 표현 비교](day08/sentiment_report.md) | `python -m experiments.day08.sentiment`<br>`python -m experiments.day08.negation` |
 
 ## 다음 단계의 실험 계획
 
