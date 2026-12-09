@@ -2,11 +2,13 @@
 #   기준: 개선한 파운데이션 모델(best_A_drop0.4_epochs30.pt)에서 시작, 마지막 블록 + final_norm + head 학습(교재 6.5),
 #         마지막 유효 token으로 분류, 훈련 리뷰 1만 개, batch 16, AdamW lr 5e-5, 3 epoch
 #   python experiments/5_finetuning/run.py NAME seed key=val ...
-#     scope=head|last|full          학습 범위 (head만 / 마지막 블록+norm+head / 전체)
+#     scope=head|last|full|blkK     학습 범위 (head만 / 마지막 블록+norm+head / 전체 / K번째 블록 하나+norm+head, K는 0부터)
 #     init=pre|random               시작 가중치 (파운데이션 모델 / 무작위)
 #     pool=valid|book               분류에 쓰는 위치 (마지막 유효 token / 교재의 [:, -1, :])
 #     n_train=20000                 훈련 리뷰 수
 #     found=PATH                    파운데이션 모델 체크포인트
+#     eval_every=0                  평가 간격(step). 0이면 리뷰 1만 개 기준 간격(약 104 step)
+#   GPU가 있으면(Colab) GPU에서 학습한다.
 #   예) python experiments/5_finetuning/run.py full 123 scope=full
 import sys, os, json, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -20,7 +22,8 @@ from src.finetune import last_token_logits
 
 BASE = dict(scope="last", init="pre", pool="valid", n_train=10000, n_val=2000, n_test=10000,
             batch=16, lr=5e-5, wd=0.1, epochs=3, drop=0.1, evals_per_epoch=6, eval_batches=20,
-            found=FOUNDATION, save=0)
+            found=FOUNDATION, save=0, eval_every=0)
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
 
 def parse(args):
@@ -59,6 +62,11 @@ def build(c, seed):
             p.requires_grad = False
         for p in model.out_head.parameters():
             p.requires_grad = True
+    elif c["scope"].startswith("blk"):               # blkK: K번째 블록(0부터 셈) 하나만 + norm + head
+        for p in model.trf_blocks[-1].parameters():
+            p.requires_grad = False
+        for p in model.trf_blocks[int(c["scope"][3:])].parameters():
+            p.requires_grad = True
     elif c["scope"].startswith("last") and c["scope"] != "last":   # lastK: 마지막 K개 블록 + norm + head
         for blk in model.trf_blocks[-int(c["scope"][4:]):]:
             for p in blk.parameters():
@@ -77,6 +85,7 @@ def evaluate(model, loader, c, n_batches=None):
     loss, correct, n, b = 0.0, 0, 0, 0
     with torch.no_grad():
         for x, y in loader:
+            x, y = x.to(DEVICE), y.to(DEVICE)
             if n_batches is not None and b >= n_batches:
                 break
             lg = logits_of(model, x, c)
@@ -93,7 +102,7 @@ def run(name, seed, c):
     # 교재 방식은 모든 리뷰를 128까지 pad해야 [:, -1, :]가 교재와 같은 뜻이 된다 (배치별로 자르지 않음)
     tr, va, te = make_loaders(d, c["n_train"], c["n_val"], c["n_test"], batch=c["batch"], seed=seed,
                               trim=(c["pool"] != "book"))
-    model = build(c, seed)
+    model = build(c, seed).to(DEVICE)
     opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=c["lr"], weight_decay=c["wd"])
     total_params = sum(p.numel() for p in model.parameters())
     print(f"[{name} s{seed}] 학습 파라미터 {n_trainable(model):,} / 전체 {total_params:,} | 1 epoch {len(tr)} step", flush=True)
@@ -108,12 +117,13 @@ def run(name, seed, c):
         print(f"  epoch {step / len(tr):4.2f} | train loss {trl:.3f} acc {tra:.3f} | "
               f"val loss {val:.3f} acc {vaa:.3f} | {t:.0f}s", flush=True)
 
-    every = max(1, 625 // c["evals_per_epoch"])            # 평가 간격은 step 기준으로 고정 (리뷰 1만 개 1 epoch = 625 step)
+    every = c["eval_every"] or max(1, 625 // c["evals_per_epoch"])   # 평가 간격은 step 기준으로 고정 (리뷰 1만 개 1 epoch = 625 step)
     step, t0 = 0, time.time()
     log(0, 0.0)
     model.train()
     for _ in range(c["epochs"]):
         for x, y in tr:
+            x, y = x.to(DEVICE), y.to(DEVICE)
             opt.zero_grad()
             F.cross_entropy(logits_of(model, x, c), y).backward()
             opt.step()
