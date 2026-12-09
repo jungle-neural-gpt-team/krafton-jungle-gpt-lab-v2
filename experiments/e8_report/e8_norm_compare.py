@@ -40,6 +40,7 @@ import torch.nn as nn
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "optimized"))   # 빠른 BPE 인코딩 (과제 코드 밖)
 
 from configs import LIGHT_CONFIG, LIGHT_DATA, LIGHT_TRAIN  # noqa: E402
 from dataset import create_dataloader_v1  # noqa: E402

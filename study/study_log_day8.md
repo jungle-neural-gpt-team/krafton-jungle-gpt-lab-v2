@@ -22,6 +22,49 @@ flowchart TD
     BR -->|"예측"| ARG["argmax → 긍정 / 부정"]
 ```
 
+### Day 1~8 전체 지도: 사전 학습 · 생성 · 미세 튜닝
+
+Day 6·7 그림(몸통과 logits)에 Day 8의 미세 튜닝 갈래를 붙인 전체 그림이야. 몸통(임베딩 → 블록 8개 → final_norm)은 하나고, 끝에서 세 갈래로 나뉘어.
+
+- **사전 학습:** out_head C → 1,000. 모든 위치(B·T개)에서 다음 토큰을 맞혀.
+- **생성:** 같은 logits의 마지막 위치만 써서 토큰을 고르고 뒤에 붙여.
+- **미세 튜닝:** out_head를 C → 2로 바꾸고, 리뷰마다 마지막 진짜 토큰 한 위치만 써.
+
+```mermaid
+%%{init: {"themeVariables": {"fontSize": "16px"}, "flowchart": {"htmlLabels": true, "wrappingWidth": 300, "nodeSpacing": 30, "rankSpacing": 40, "padding": 16}}}%%
+flowchart TD
+    TXT["리뷰 텍스트<br/>'이 영화 안 좋다'"] --> BPE["BPE encode<br/>UTF-8 바이트 → 병합 규칙 적용<br/>token ID 열"]
+
+    BPE --> PRE["사전 학습 데이터 GPTDatasetV1<br/>이어 붙인 글을 128칸씩 자름<br/>input (B,T) · target = 한 칸 민 것 (B,T)"]
+    BPE --> CLS["분류 데이터<br/>리뷰 하나 = 한 줄, 오른쪽에 pad<br/>input (B,T) · 정답 0/1 (B,)"]
+
+    subgraph BODY["공통 몸통 GPTModel"]
+        EMB["tok_emb[ID] + pos_emb[0..T-1]<br/>→ dropout · (B,T,C)"] --> BLK["TransformerBlock × 8<br/>h = x + Drop(MHA(LN₁(x)))<br/>y = h + Drop(FFN(LN₂(h)))<br/>(B,T,C)"]
+        BLK --> FN["final_norm · (B,T,C)"]
+    end
+
+    PRE --> EMB
+    CLS --> EMB
+
+    FN --> LM["out_head: C → V<br/>logits (B,T,V)"]
+    LM --> CEL["사전 학습: 모든 위치에서 다음 토큰 맞히기<br/>CE( (B·T,V), (B·T,) ) → loss 하나<br/>→ backward → AdamW"]
+    LM --> GEN["생성: 마지막 위치 logits (B,V)<br/>→ argmax 또는 샘플링 → ID를 뒤에 붙임<br/>→ 반복 → decode"]
+
+    FN --> CH["미세 튜닝: prepare_for_classification<br/>① 전체 동결 ② out_head를 C → 2로 교체<br/>③ 마지막 블록 · final_norm만 다시 학습 가능<br/>logits (B,T,2)"]
+    CH --> LAST["last_token_logits<br/>last = (ID ≠ pad).sum(1) − 1, 0 아래면 0<br/>logits[arange(B), last] → (B,2)"]
+    LAST --> CEC["학습: CE( (B,2), 정답 (B,) )<br/>→ backward (requires_grad인 것만)"]
+    LAST --> PRED["예측: argmax → 긍정 / 부정"]
+
+    classDef data fill:#E1F5EE,stroke:#0F6E56,color:#085041
+    classDef body fill:#DDEBFA,stroke:#356AC3,color:#173B73
+    classDef lm fill:#F1EFE8,stroke:#5F5E5A,color:#444441
+    classDef cls fill:#FFF3CD,stroke:#A87900,color:#624700
+    class TXT,BPE,PRE,CLS data
+    class EMB,BLK,FN body
+    class LM,CEL,GEN lm
+    class CH,LAST,CEC,PRED cls
+```
+
 ## 1. 오늘 한 일
 
 - `prepare_for_classification`: 전체 동결 → `out_head`를 `Linear(in_features, num_classes)`로 교체 → `trf_blocks[-1]`과 `final_norm` 해제.

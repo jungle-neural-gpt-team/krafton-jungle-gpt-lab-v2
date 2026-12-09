@@ -1,0 +1,46 @@
+{
+ "note": "Kaggle T4 출력에서 옮겨 적음 (소수 4자리). 백본 = 10만 자 사전 학습(val 4.7405)",
+ "config": {
+  "backbone": "e7best",
+  "unfreeze": "all",
+  "loss": "bce",
+  "lr": 0.0001,
+  "batch_size": 64,
+  "weight_decay": 0.1,
+  "epochs": 5,
+  "n_train": 24000,
+  "n_val": 6000
+ },
+ "n_test": 10000,
+ "seeds": {
+  "0": {
+   "train_loss": 0.1815,
+   "train_acc": 0.9298,
+   "val_loss": 0.5724,
+   "val_acc": 0.7642,
+   "test_loss": 0.5678,
+   "test_acc": 0.7675
+  },
+  "1": {
+   "train_loss": 0.1901,
+   "train_acc": 0.923,
+   "val_loss": 0.606,
+   "val_acc": 0.7553,
+   "test_loss": 0.6028,
+   "test_acc": 0.7588
+  },
+  "2": {
+   "train_loss": 0.1951,
+   "train_acc": 0.9235,
+   "val_loss": 0.5786,
+   "val_acc": 0.7613,
+   "test_loss": 0.5858,
+   "test_acc": 0.762
+  }
+ },
+ "test_acc_mean": 0.7627666666666667,
+ "test_acc_range": [
+  0.7588,
+  0.7675
+ ]
+}

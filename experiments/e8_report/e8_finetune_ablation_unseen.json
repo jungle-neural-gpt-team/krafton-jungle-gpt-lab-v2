@@ -1,0 +1,10 @@
+{
+ "note": "Kaggle T4 출력에서 옮겨 적음. 138만 자 백본(e7best_full), 사전 학습에 없는 리뷰(4만 번째 이후), 시드 0 · 1, test 1만 개. 기준 = 전체 학습 · BCE · 클리핑 1.0 · lr 1e-4 · 배치 64 · 5 epoch · 리뷰 2만 4천",
+ "base_full":   {"test_acc": [0.7993, 0.8027], "mean": 0.8010},
+ "ce_2out":     {"test_acc": [0.7996, 0.8023], "mean": 0.8010},
+ "no_clip":     {"test_acc": [0.7986, 0.8039], "mean": 0.8013},
+ "last_block":  {"test_acc": [0.7692, 0.7761], "mean": 0.7727, "train_acc": [0.8577, 0.8620]},
+ "n_train_4k":  {"test_acc": [0.7508, 0.7576], "mean": 0.7542},
+ "light_10man": {"test_acc": [0.7614, 0.7629], "mean": 0.7621},
+ "pretrain_d512_L8_full": {"params": 26297344, "best_val": 3.6326, "best_step": 5500, "compare_384_L8": 3.6316}
+}

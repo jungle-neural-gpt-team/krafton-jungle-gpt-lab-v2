@@ -119,17 +119,23 @@ fig.savefig(HERE / "e5_2_fig_token_kind.png", dpi=160)
 # ---------------- 쉬운 버전: 위치별 (e5_2_fig_position.png 덮어씀)
 ARCH = [("none", "어텐션만", "#9e9e9e", "--"), ("ln", "LN + 어텐션", "#e8833a", "--"),
         ("res", "숏컷 + 어텐션", "#59a14f", "-"), ("res_ln", "숏컷 + LN + 어텐션", YES, "-")]
-fig, ax = plt.subplots(figsize=(10, 5.4))
+fig, ax = plt.subplots(figsize=(11, 6))
 ax.axhspan(-1, 0, color="#c0392b", alpha=0.06)
 ax.axhline(0, color="#333", lw=1)
 for k, name, col, ls in ARCH:
     v = smooth([gain(k, t) for t in range(N)])
     ax.plot(x, v, color=col, lw=2.8, ls=ls, label=name)
 ax.text(40, -0.78, "0 아래 = 손실이 오히려 늘어남 (방금 토큰만 보는 것보다 못함)", color="#a33", fontsize=10.5, ha="right")
-ax.set_xlim(-1, 41); ax.set_ylim(-0.85, 0.4)
+ax.annotate("숏컷 없음: 앞 토큰 0개에서 −0.77\n지금 토큰이 어텐션에 섞여 흐려지고\n메울 문맥도 없다", xy=(0.2, -0.75), xytext=(4, -0.62),
+            fontsize=10.5, color="#555", arrowprops=dict(arrowstyle="->", color="#777"))
+ax.annotate("앞 토큰 약 10개부터 0 위로:\n쌓인 문맥이 흐려진 만큼을 메운다", xy=(9.5, 0.0), xytext=(12, -0.33),
+            fontsize=10.5, color="#555", arrowprops=dict(arrowstyle="->", color="#777"))
+ax.annotate("숏컷 있음: 지금 토큰을 그대로 전해서\n거의 처음부터 0 위 (첫 위치만 −0.08)", xy=(2, 0.15), xytext=(6, 0.31),
+            fontsize=10.5, color=YES, arrowprops=dict(arrowstyle="->", color=YES))
+ax.set_xlim(-1, 41); ax.set_ylim(-0.85, 0.45)
 ax.set_xlabel("앞 토큰 수"); ax.set_ylabel("손실 감소")
 ax.legend(fontsize=11, loc="lower right", bbox_to_anchor=(1, 0.1))
-ax.set_title("LN을 넣어도 손실 증가는 그대로, 숏컷을 넣어야 사라진다", fontsize=13, fontweight="bold")
+ax.set_title("LN을 넣어도 손실 증가는 그대로, 숏컷을 넣어야 손실이 감소한다", fontsize=13, fontweight="bold")
 style(ax)
 fig.tight_layout()
 fig.subplots_adjust(bottom=fig.subplotpars.bottom + 0.06)

@@ -9,3 +9,8 @@ __pycache__/
 data/*.txt
 data/*.jsonl
 data/*.png
+wandb/
+*_prev.md
+_to_delete/
+kaggle_e8*.zip
+*.pth

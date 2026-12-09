@@ -1,0 +1,33 @@
+{
+ "note": "Kaggle T4 출력에서 옮겨 적음. 분류 train = 원래 train 파일의 40,000번째 이후 앞 24,000개 (사전 학습 글에 없음)",
+ "light_100k": {
+  "seeds": {
+   "0": {
+    "val_acc": 0.7653,
+    "test_loss": 0.5516,
+    "test_acc": 0.7614
+   },
+   "1": {
+    "val_acc": 0.764,
+    "test_loss": 0.5584,
+    "test_acc": 0.7629
+   }
+  },
+  "test_acc_mean": 0.7621
+ },
+ "full_138m": {
+  "seeds": {
+   "0": {
+    "val_acc": 0.7992,
+    "test_loss": 0.7039,
+    "test_acc": 0.7993
+   },
+   "1": {
+    "val_acc": 0.792,
+    "test_loss": 0.7037,
+    "test_acc": 0.8027
+   }
+  },
+  "test_acc_mean": 0.801
+ }
+}

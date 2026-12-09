@@ -3,7 +3,7 @@
 - 코드: commit 9f21e87 (tag: e8-pretrain-run)
 - 실행: 2026-12-08 15:52~15:55
 - 명령:
-      python experiments/e8_report/e8_tune_finetune.py pretrain \
+      python train_tune_optimized/e8_tune_finetune.py pretrain \
         --backbones light e7best \
         --max-steps 1500 --eval-every 25 --patience 6
 - 데이터: Light 규모 (nsmc_lm_train.txt 앞 100,000자 = 82,106 토큰, vocab 1,000)

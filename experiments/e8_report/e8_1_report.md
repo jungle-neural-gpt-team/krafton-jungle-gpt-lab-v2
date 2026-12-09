@@ -147,12 +147,12 @@ TODO 두 함수, 손실, 과제 루프 자체는 고치지 않았다.
 
 ```bash
 S=experiments/e8_report
-python $S/e8_tune_finetune.py pretrain --backbones e7best --lm-chars 0 \
+python train_tune_optimized/e8_tune_finetune.py pretrain --backbones e7best --lm-chars 0 \
   --max-steps 8000 --eval-every 100 --patience 10 --device cuda             # Light-전체 백본
-python $S/e8_tune_finetune.py tune --backbones e7best --unfreeze all --losses bce \
+python train_tune_optimized/e8_tune_finetune.py tune --backbones e7best --unfreeze all --losses bce \
   --lrs 1e-3 3e-4 1e-4 --n-train 24000 --n-val 6000 --epochs 6 --batch-size 64 --device cuda
-python $S/e8_tune_finetune.py final --seeds 0 1 2 --n-test 10000 --device cuda
-python $S/e8_assignment_finetune.py tune --lrs 5e-5 1e-4 2e-4 --drop-rates 0.1 0.2 0.3 \
+python train_tune_optimized/e8_tune_finetune.py final --seeds 0 1 2 --n-test 10000 --device cuda
+python train_tune_optimized/e8_assignment_finetune.py tune --lrs 5e-5 1e-4 2e-4 --drop-rates 0.1 0.2 0.3 \
   --n-train 24000 --n-val 6000 --epochs 8 --monitor val_loss --patience 2 \
   --gpus-per-trial 1 --asha --out-dir /kaggle/working/e8                     # 과제 루프 탐색
 python $S/e8_baseline_tfidf.py                                               # 대조군
