@@ -105,17 +105,6 @@ BPE부터 GPT 사전 학습, 감성 분류 미세 튜닝까지 PyTorch 기본 �
 - 어휘가 크면(3,000) 어텐션의 몫이 커질까? 단어가 덜 쪼개지면 단서가 멀리 있는 경우가 늘 것으로 예상하지만, 재지 않았다.
 - 글자 조각이 몇 번 나왔는지만 세는 단순한 분류기(TF-IDF와 로지스틱 회귀, 같은 리뷰 24,000개로 학습)는 84.5%였다. 순서를 보지 않는데도 우리 모델보다 높아서, 사전 학습 글을 더 늘려 문맥을 더 배우게 하는 것이 다음 과제다.
 
-## 더 읽을거리
-
-본문의 개념이 처음 나온 논문이다. 앞의 다섯 편은 교재 부록 B에 소개된 논문이다.
-
-- Vaswani et al. (2017). Attention Is All You Need. https://arxiv.org/abs/1706.03762
-- Bahdanau, Cho, Bengio (2014). Neural Machine Translation by Jointly Learning to Align and Translate. https://arxiv.org/abs/1409.0473
-- He et al. (2016). Deep Residual Learning for Image Recognition. https://arxiv.org/abs/1512.03385
-- Cho et al. (2014). Learning Phrase Representations using RNN Encoder–Decoder for Statistical Machine Translation. https://arxiv.org/abs/1406.1078
-- Radford et al. (2019). Language Models are Unsupervised Multitask Learners (GPT-2 기술 보고서).
-- Geva et al. (2021). Transformer Feed-Forward Layers Are Key-Value Memories. https://arxiv.org/abs/2012.14913
-
 ## 실행
 
 | 무엇 | 명령 |
