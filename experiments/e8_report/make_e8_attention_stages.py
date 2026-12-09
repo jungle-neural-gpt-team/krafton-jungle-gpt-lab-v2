@@ -26,11 +26,11 @@ def table(model):
         try: groups.append((buf.decode("utf-8").strip(),cur)); buf=b""; cur=[]
         except UnicodeDecodeError: pass
     return torch.stack([torch.stack([A[g[-1],h].sum() for _,h in groups]) for _,g in groups]).numpy(),[t for t,_ in groups]
-torch.manual_seed(0); M=[("① 학습 전 (무작위 가중치)",GPTModel(cfg))]
-for name,f in [("② 사전 학습 10만 자","data/e8_backbone_e7best.pth"),("③ 사전 학습 138만 자","data/e8_backbone_e7best_full.pth")]:
+torch.manual_seed(0); M=[("① 학습 전: 특정 칸을 고르지 못함",GPTModel(cfg))]
+for name,f in [("② 사전 학습 10만 자: ①과 거의 같음","data/e8_backbone_e7best.pth"),("③ 사전 학습 138만 자: 바로 앞 칸이 진함","data/e8_backbone_e7best_full.pth")]:
     g=GPTModel(cfg); g.load_state_dict(torch.load(ROOT/f,map_location="cpu",weights_only=True)["model_state_dict"]); M.append((name,g))
 c=torch.load(ROOT/"data/e8_classifier_full.pth",map_location="cpu",weights_only=True)
-g=prepare_for_classification(GPTModel(cfg),num_classes=1); g.load_state_dict(c["model_state_dict"]); M.append(("④ 미세 튜닝 후 분류기 (마지막 줄로 판정)",g))
+g=prepare_for_classification(GPTModel(cfg),num_classes=1); g.load_state_dict(c["model_state_dict"]); M.append(("④ 미세 튜닝한 분류기: 마지막 줄이 감성 단어로",g))
 for _,g in M: g.eval()
 fig,axs=plt.subplots(2,2,figsize=(17,16))
 for k,(ax,(name,g)) in enumerate(zip(axs.flat,M)):
@@ -39,6 +39,8 @@ for k,(ax,(name,g)) in enumerate(zip(axs.flat,M)):
     im=ax.imshow(An,cmap="Reds",vmin=0,vmax=0.4)
     ax.set_xticks(range(T)); ax.set_xticklabels(lab,fontsize=13); ax.set_yticks(range(T)); ax.set_yticklabels(lab,fontsize=13)
     ax.set_title(name,fontsize=18,fontweight="bold",loc="left")
+    if k==2:
+        for i in range(1,T): ax.add_patch(plt.Circle((i-1,i),0.46,fill=False,ec="#1f3fbf",lw=2.6))
     if k==3:
         ax.add_patch(plt.Rectangle((-0.5,T-1.5),T,1,fill=False,ec="#2a6fdb",lw=3.5))
         for j in range(T):
@@ -47,5 +49,5 @@ for k,(ax,(name,g)) in enumerate(zip(axs.flat,M)):
     if k%2==0: ax.set_ylabel("보는 쪽 (쿼리)",fontsize=14)
 fig.colorbar(im,ax=axs,fraction=0.02,pad=0.02,label="어텐션 비율")
 fig.suptitle("학습하면 어텐션이 보는 곳이 어떻게 바뀌나?\n①② 앞을 고르게 봄 → ③ 바로 앞 글자를 봄 → ④ 마지막 줄이 감성 단어(지루 · 최 · 악)로 모음",fontsize=19,fontweight="bold",x=0.02,ha="left",y=0.97)
-fig.text(0.02,0.06,"같은 리뷰 하나를 네 모델에 넣었다. 한 줄 = 보는 쪽, 한 칸 = 그 줄이 본 곳에 준 비율(한 줄의 합 100%), 블록 8개 · 헤드 4개 평균. 오른쪽 위는 인과 마스크",fontsize=13,color="#555")
+fig.text(0.02,0.06,"읽는 법: 한 줄 = 그 글자가 앞을 본 비율(합 100%). 위쪽 줄과 맨 왼쪽 칸이 진한 건 볼 칸이 적거나 첫 글자라서다. 대각선 바로 옆이 진하면 바로 앞 글자를 본 것(③의 동그라미). 블록 8개 · 헤드 4개 평균",fontsize=14,fontweight="bold",color="#444")
 fig.savefig(ROOT/"experiments/e8_report/e8_attention_stages.png",dpi=120,bbox_inches="tight"); print("ok")
