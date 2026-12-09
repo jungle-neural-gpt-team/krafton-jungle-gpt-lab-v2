@@ -9,8 +9,8 @@ C=dict(vl=[.4377,.4326,.4923,.5692,.6660,.8481], va=[.7912,.8068,.8057,.8112,.81
 B="#257de0"; O="#f47230"; T="#191919"; T2="#666666"
 fig,(a,b)=plt.subplots(1,2,figsize=(14,5.4))
 # loss
-a.plot(ep,C["vl"],"-o",color=O,lw=2,ms=7,label="① 클리핑 1.0 · BCE · lr 1e-4 · dropout 0.1 (Colab) — val")
-a.plot(ep,K["vl"],"-o",color=B,lw=2,ms=7,label="② 과제 루프 · CE · 클리핑 없음 · lr 2e-4 · dropout 0.2 (Kaggle) — val")
+a.plot(ep,C["vl"],"-o",color=O,lw=2,ms=7,label="① 전체 텍스트 백본 (138만 자) · BCE · 클리핑 · lr 1e-4 — val")
+a.plot(ep,K["vl"],"-o",color=B,lw=2,ms=7,label="② Light 백본 (10만 자) · 과제 루프 · CE · lr 2e-4 · dropout 0.2 — val")
 a.plot(ep,K["tl"],"--o",color=B,lw=1.5,ms=5,alpha=.6,label="② train")
 a.scatter([2],[C["vl"][1]],s=220,facecolors="none",edgecolors=O,lw=2,zorder=4)
 a.scatter([4],[K["vl"][3]],s=220,facecolors="none",edgecolors=B,lw=2,zorder=4)
@@ -35,6 +35,6 @@ for ax in (a,b):
     ax.tick_params(colors=T2)
 a.legend(frameon=False,fontsize=8.5,loc="upper left")
 b.legend(frameon=False,fontsize=9,loc="lower right")
-fig.suptitle("미세 튜닝 학습 곡선: 두 설정 비교 (백본 차원 384 · 블록 8, 전체 학습, 리뷰 2만 4천 / val 6천, 배치 64)",fontsize=13,fontweight="bold",color=T)
-fig.text(0.5,0.905,"①은 val loss가 2 epoch 이후 크게 오르는데(과대적합) 정확도는 계속 높다 · 동그라미 = 각 실행이 최종으로 고른 epoch · ①의 train 값은 기록 없음",ha="center",fontsize=10,color=T2)
+fig.suptitle("미세 튜닝 학습 곡선: 사전 학습 텍스트가 다른 두 백본 (384·8, 전체 학습, 리뷰 2만 4천 / val 6천, 배치 64)",fontsize=13,fontweight="bold",color=T)
+fig.text(0.5,0.905,"①은 처음부터 낮고 2 epoch 뒤 크게 오른다(과대적합) · 정확도는 매 epoch ①이 높다 · 동그라미 = 최종으로 고른 epoch · ①의 train 값은 기록 없음",ha="center",fontsize=10,color=T2)
 fig.tight_layout(rect=(0,0,1,0.9)); import pathlib; fig.savefig(pathlib.Path(__file__).resolve().parent / "e8_curve_compare.png",dpi=160)

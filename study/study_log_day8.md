@@ -77,7 +77,7 @@ last_logits = logits[torch.arange(logits.size(0)), last]     # (B, num_classes)
 
 ### 2.5 데이터: 사전 학습과 분류는 다른 파일
 
-- 사전 학습: `nsmc_lm_train.txt` (리뷰 문장만, 라벨 없음). Light는 앞 10만 자만 써. 파일 전체의 약 3%야.
+- 사전 학습: `nsmc_lm_train.txt` (리뷰 문장만, 라벨 없음). Light는 앞 10만 자만 써. 파일 전체(138만 자)의 약 7%야.
 - 분류: `nsmc_sentiment_*.jsonl` (리뷰 + 라벨). train 13.8만 / val 1.2만 / test 5만(NSMC 공식 test).
 - 사전 학습엔 test가 필요 없어. val은 조기 종료용이고, 사전 학습의 시험은 분류 test가 대신해.
 
@@ -162,11 +162,12 @@ Day 7 결과(블록은 8쯤, 차원은 384~512에서 멈춤, 헤드는 4 ≈ 16)
 |:--|--:|--:|
 | 과제 기본 (384 · 8 백본, 마지막 블록만, CE, lr 5e-4, 5 epoch) | 4,000 | 0.650 |
 | 과제 기본 백본(128 · 2), 전체 학습, BCE, lr 1e-3, 3 epoch | 6,000 | 0.681 |
-| 이전 Tune best (384 · 8, 전체 학습, BCE, lr 1e-4) | 24,000 | 0.802 |
+| 전체 텍스트(138만 자) 백본 384 · 8, 전체 학습, BCE, 클리핑, lr 1e-4 (Colab) | 24,000 | 0.802 |
+| 같은 설정, Light(10만 자) 백본 (Kaggle) | 24,000 | 0.768 |
 | TF-IDF 글자 2~4gram + 로지스틱 회귀 (대조군) | 6,000 | 0.811 |
 
 - 과제 기본 설정은 val loss가 2 epoch 이후 계속 올랐어(0.622 → 0.835). 조기 종료가 필요한 이유.
-- TF-IDF는 "사전 학습 없이 단어 조각 빈도만으로" 얼마나 되는지 보는 기준선이야. 분류기는 같은 로지스틱 회귀이고 특징만 달라. GPT가 아직 이걸 확실히 못 넘었어 → 사전 학습 데이터(3%)가 부족하다는 가설.
+- TF-IDF는 "사전 학습 없이 단어 조각 빈도만으로" 얼마나 되는지 보는 기준선이야. 분류기는 같은 로지스틱 회귀이고 특징만 달라. Light 백본으로는 77% 근처에서 막혔는데, Colab 노트북을 다시 보니 80.2% 실행은 **리뷰 텍스트 전체(138만 자)로 사전 학습한 백본**을 썼어. 같은 미세 튜닝 설정에서 사전 학습 텍스트만 14배로 늘리자 76.8 → 80.2. "사전 학습 데이터가 병목" 가설이 맞았어.
 
 ### 3.3 Kaggle Ray Tune: lr × dropout (진행 중)
 
@@ -181,7 +182,9 @@ Day 7 결과(블록은 8쯤, 차원은 384~512에서 멈춤, 헤드는 4 ≈ 16)
 | 2e-4 | (4 epoch까지 감) | 0.516 | 진행 중 |
 
 - 같은 lr에서 dropout이 클수록 2 epoch 시점 val loss가 높았어. 초반에는 dropout이 학습을 늦춰.
-- 최종 표, best epoch, final(test, 시드 3개)은 끝나면 추가.
+- 최적 조합: lr 2e-4 · dropout 0.2, val loss 0.496 (4 epoch), val 정확도 76.2%. 9개 모두 바닥 0.50~0.56이라 lr · dropout은 바닥 높이를 거의 못 바꿨어.
+- 같은 Light 백본에 Colab 80.2% 설정(BCE · 클리핑)을 그대로 쓰니 test 76.8% → 차이는 클리핑 · BCE가 아니라 백본(사전 학습 텍스트 양)이었어.
+- LayerNorm vs RMSNorm: 사전 학습 val 4.7447 vs 4.7442로 같음. 정규화 층 입력의 평균 성분이 0.3% 이하라 평균 빼기가 하는 일이 거의 없었어.
 
 ## 4. 막혔던 것과 해결
 
@@ -211,8 +214,8 @@ TODO 함수, 손실(CE), 학습 루프(`train_classifier_simple`)는 과제 그�
 
 ## 7. 남은 것
 
-- [ ] Ray Tune 최종 표 → 가장자리인지, dropout에 따라 best epoch이 밀리는지 확인
+- [x] Ray Tune 최종 표 → 가장자리인지, dropout에 따라 best epoch이 밀리는지 확인
 - [ ] final: 최적 조합 · 시드 3개 · test 1만 개 → TF-IDF 0.811과 비교
 - [ ] 결과 파일 내려받아 `e8_1_report.md`에 4.5절로 추가, 그림 1장
-- [ ] (선택) `e8_norm_compare.py`로 LayerNorm vs RMSNorm (맥, 10분)
+- [x] (선택) `e8_norm_compare.py`로 LayerNorm vs RMSNorm (맥, 10분)
 - [ ] REPORT.md 4장 · AI 사용 기록, 커밋 · PR (`kaggle_e8*.zip`, `wandb/` 제외)
