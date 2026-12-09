@@ -1,0 +1,12 @@
+[hp2_full_batch32 s1] 학습 파라미터 4,894,850 / 전체 4,894,850 | 1 epoch 312 step
+  epoch 0.00 | train loss 0.828 acc 0.487 | val loss 0.814 acc 0.488 | 0s
+  epoch 0.33 | train loss 0.599 acc 0.680 | val loss 0.622 acc 0.653 | 298s
+  epoch 0.67 | train loss 0.543 acc 0.728 | val loss 0.577 acc 0.697 | 561s
+  epoch 1.00 | train loss 0.473 acc 0.750 | val loss 0.526 acc 0.749 | 808s
+  epoch 1.33 | train loss 0.430 acc 0.802 | val loss 0.509 acc 0.759 | 1059s
+  epoch 1.67 | train loss 0.395 acc 0.819 | val loss 0.496 acc 0.769 | 1311s
+  epoch 2.00 | train loss 0.385 acc 0.833 | val loss 0.489 acc 0.773 | 1565s
+  epoch 2.33 | train loss 0.348 acc 0.866 | val loss 0.494 acc 0.780 | 1818s
+  epoch 2.67 | train loss 0.308 acc 0.877 | val loss 0.486 acc 0.783 | 2065s
+  epoch 3.00 | train loss 0.302 acc 0.855 | val loss 0.493 acc 0.778 | 2301s
+[hp2_full_batch32 s1] test acc 0.7812 | 학습 2354s
