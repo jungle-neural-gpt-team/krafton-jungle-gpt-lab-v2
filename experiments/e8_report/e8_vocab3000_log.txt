@@ -1,0 +1,109 @@
+
+/kaggle/working/krafton-jungle-gpt-lab-v2
+e8_backbone_e7best_ddp.pth
+e8_backbone_e7best_full.pth
+e8_backbone_e7best_light.pth
+e8_backbone_e7best.pth
+e8_backbone_e7best_selfonly.pth
+e8_backbone_e7wide_full.pth
+e8_classifier.pth
+nsmc_bpe_vocab_light.json
+nsmc_lm_train.txt
+nsmc_lm_val.txt
+[BPE] 어휘 3000개 (35s)
+[encode] train 1,378,687자 → 6,281개 시퀀스, val 557개 (51s)
+  step 100: train 7.3099 val 7.3191 (best 7.3191 @ 100)
+  step 200: train 7.3476 val 7.3077 (best 7.3077 @ 200)
+  step 300: train 7.1436 val 7.1126 (best 7.1126 @ 300)
+  step 400: train 6.7844 val 6.7106 (best 6.7106 @ 400)
+  step 500: train 6.4697 val 6.3470 (best 6.3470 @ 500)
+  step 600: train 6.2405 val 6.1171 (best 6.1171 @ 600)
+  step 700: train 6.0962 val 5.9656 (best 5.9656 @ 700)
+  step 800: train 5.7589 val 5.8467 (best 5.8467 @ 800)
+  step 900: train 5.5987 val 5.7765 (best 5.7765 @ 900)
+  step 1000: train 5.6551 val 5.7217 (best 5.7217 @ 1000)
+  step 1100: train 5.5584 val 5.6677 (best 5.6677 @ 1100)
+  step 1200: train 5.6404 val 5.6284 (best 5.6284 @ 1200)
+  step 1300: train 5.6212 val 5.5974 (best 5.5974 @ 1300)
+  step 1400: train 5.5196 val 5.5707 (best 5.5707 @ 1400)
+  step 1500: train 5.5078 val 5.5377 (best 5.5377 @ 1500)
+  step 1600: train 5.3501 val 5.5231 (best 5.5231 @ 1600)
+  step 1700: train 5.2297 val 5.5152 (best 5.5152 @ 1700)
+  step 1800: train 5.1272 val 5.5055 (best 5.5055 @ 1800)
+  step 1900: train 5.2946 val 5.4922 (best 5.4922 @ 1900)
+  step 2000: train 5.3258 val 5.4708 (best 5.4708 @ 2000)
+  step 2100: train 5.3307 val 5.4570 (best 5.4570 @ 2100)
+  step 2200: train 5.2415 val 5.4423 (best 5.4423 @ 2200)
+  step 2300: train 5.2537 val 5.4325 (best 5.4325 @ 2300)
+  step 2400: train 5.1595 val 5.4302 (best 5.4302 @ 2400)
+  step 2500: train 5.0922 val 5.4317 (best 5.4302 @ 2400)
+  step 2600: train 5.0925 val 5.4235 (best 5.4235 @ 2600)
+  step 2700: train 5.0250 val 5.4140 (best 5.4140 @ 2700)
+  step 2800: train 5.1665 val 5.4049 (best 5.4049 @ 2800)
+  step 2900: train 5.0682 val 5.3943 (best 5.3943 @ 2900)
+  step 3000: train 5.0967 val 5.3843 (best 5.3843 @ 3000)
+  step 3100: train 5.1184 val 5.3672 (best 5.3672 @ 3100)
+  step 3200: train 4.8674 val 5.3748 (best 5.3672 @ 3100)
+  step 3300: train 4.9260 val 5.3849 (best 5.3672 @ 3100)
+  step 3400: train 4.9146 val 5.3795 (best 5.3672 @ 3100)
+  step 3500: train 4.8946 val 5.3701 (best 5.3672 @ 3100)
+  step 3600: train 4.7653 val 5.3655 (best 5.3655 @ 3600)
+  step 3700: train 4.8844 val 5.3561 (best 5.3561 @ 3700)
+  step 3800: train 4.9377 val 5.3464 (best 5.3464 @ 3800)
+  step 3900: train 4.9308 val 5.3341 (best 5.3341 @ 3900)
+  step 4000: train 4.7428 val 5.3582 (best 5.3341 @ 3900)
+  step 4100: train 4.8172 val 5.3675 (best 5.3341 @ 3900)
+  step 4200: train 4.6033 val 5.3686 (best 5.3341 @ 3900)
+  step 4300: train 4.6432 val 5.3668 (best 5.3341 @ 3900)
+  step 4400: train 4.7019 val 5.3640 (best 5.3341 @ 3900)
+  step 4500: train 4.7556 val 5.3566 (best 5.3341 @ 3900)
+  step 4600: train 4.7720 val 5.3486 (best 5.3341 @ 3900)
+  step 4700: train 4.6806 val 5.3492 (best 5.3341 @ 3900)
+  step 4800: train 4.4113 val 5.3707 (best 5.3341 @ 3900)
+  step 4900: train 4.3810 val 5.3892 (best 5.3341 @ 3900)
+[사전 학습] best val 5.3341 @ 3900 (363s)
+{
+ "vocab": 3000,
+ "best_val": 5.334107952015191,
+ "best_step": 3900,
+ "params": 16540416,
+ "word_internal_ratio": 0.6958174109458923,
+ "ablation": {
+  "전체": {
+   "전체": 5.334107875823975,
+   "이어 가는 조각": 4.715939998626709,
+   "새 단어 첫 조각": 6.748167037963867
+  },
+  "어텐션 끔": {
+   "전체": 6.061525344848633,
+   "이어 가는 조각": 5.581218242645264,
+   "새 단어 첫 조각": 7.1602253913879395
+  },
+  "FFN 끔": {
+   "전체": 7.981795787811279,
+   "이어 가는 조각": 7.624146938323975,
+   "새 단어 첫 조각": 8.799919128417969
+  },
+  "둘 다 끔": {
+   "전체": 7.879707336425781,
+   "이어 가는 조각": 7.618596076965332,
+   "새 단어 첫 조각": 8.476999282836914
+  }
+ },
+ "attention_share": {
+  "전체": 0.28575488024839896,
+  "이어 가는 조각": 0.2980987828615952,
+  "새 단어 첫 조각": 0.23834490283603596
+ },
+ "prev_token_weight_by_block": [
+  0.08761952072381973,
+  0.05704689770936966,
+  0.04707692563533783,
+  0.046790964901447296,
+  0.0592314787209034,
+  0.10732881724834442,
+  0.10757823288440704,
+  0.11602500826120377
+ ]
+}
+저장: e8_vocab3000.json
