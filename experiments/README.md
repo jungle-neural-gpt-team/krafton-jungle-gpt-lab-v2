@@ -69,6 +69,7 @@ experiments/
 | `improve_foundation.py` | 실험에서 좋았던 방향(emb 288, 학습률 1e-3, 오래 학습, 드롭아웃)을 합쳐 사전 학습 모델 개선 (`run A drop=0.4 epochs=30`), 문장 생성 (`gen A_drop0.4_epochs30 "문장"`) |
 | `generate.py` | Basic 기준 모델로 문장 이어 쓰기 |
 | `attention_heads.py` | 최종 파운데이션 모델의 헤드를 하나씩: 학습 전후로 어디를 보는지(바로 앞 token, 지금 리뷰 안, 가장 진한 칸, 평균 거리) → `plots/basic/attention_heads_*.png` |
+| `plot_scales.py` | 과제 규모별(Smoke, Light, Basic)과 최종 파운데이션 모델의 loss 곡선 한 장 (Smoke는 과제 설정 그대로 다시 학습, 약 2초) → `plots/scale_loss_curves.png`, `results/scale_summary.txt` (REPORT.md 4절) |
 | `plot_light.py`, `plot_basic.py`, `plot_improve.py` | 그래프 → `plots/light/`, `plots/basic/`, 숫자 요약 → `results/light/summary.txt`, `results/basic/summary.txt`, `results/basic/improve_summary.txt` |
 
 `plots/light/`와 `plots/basic/`에는 같은 이름의 그래프가 있습니다: `seed`(seed 흔들림), `epochs`(과적합), `context_length`, `stride`, `emb_dim`, `batch_size`, `dropout_small_data`, `dropout_rate`, `causal_mask`, `num_heads`, `resume_optimizer_state`(옵티마이저 상태 저장), `weight_tying`(가중치 묶기), `learning_rate`, `adamw_vs_sgd`. `plots/basic/`에는 `light_vs_basic`, `light_vs_basic_effects`, `improve_curves`, `improve_lr`(사전 학습 모델 개선), `attention_heads_scores`, `attention_heads_examples`(헤드별 어텐션)도 있습니다. 파운데이션 모델이 이어 쓴 문장 예시는 `results/basic/generate_samples.txt`에 있습니다.
