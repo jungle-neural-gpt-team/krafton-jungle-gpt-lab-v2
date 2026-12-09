@@ -1,4 +1,4 @@
-# 파운데이션 모델로 문장 이어 쓰기 (Basic 기준 모델 basic_base_final.pt)
+# 파운데이션 모델로 문장 이어 쓰기 (기본: 최종 파운데이션 모델 best_A_drop0.4_epochs30.pt, OLD=1이면 Basic 기준 모델 basic_base_final.pt)
 #   python experiments/4_pretraining/generate.py                 # 예시 문장들
 #   python experiments/4_pretraining/generate.py "아이들이 좋아할"  # 직접 넣은 문장
 import sys, os
@@ -13,11 +13,15 @@ from src.model import generate_text_simple
 from src.train import text_to_token_ids, token_ids_to_text
 
 VOCAB_BASIC = os.environ.get("BASIC_VOCAB", os.path.join(ROOT, "data", "nsmc_bpe_vocab_basic.json"))
-CKPT = os.environ.get("DAY7_CKPT", os.path.join(RES, "basic_base_final.pt"))
 T = 128
-
-model = build_model({**BASE, **BASIC_BASE}).cpu()
-model.load_state_dict(torch.load(CKPT, map_location="cpu"))
+if os.environ.get("OLD") == "1":                  # 과제 Basic 설정 그대로 학습한 기준 모델 (state_dict만 저장됨)
+    model = build_model({**BASE, **BASIC_BASE}).cpu()
+    model.load_state_dict(torch.load(os.path.join(RES, "basic_base_final.pt"), map_location="cpu"))
+else:                                               # 최종 파운데이션 모델 (설정도 함께 저장됨, 미세 튜닝의 출발점)
+    saved = torch.load(os.environ.get("FOUNDATION", os.path.join(RES, "best_A_drop0.4_epochs30.pt")), map_location="cpu")
+    c = dict(saved["config"]); c["drop"] = 0.0
+    model = build_model(c).cpu()
+    model.load_state_dict(saved["model_state_dict"])
 model.eval()
 tok = BPETokenizer().load(VOCAB_BASIC)
 
