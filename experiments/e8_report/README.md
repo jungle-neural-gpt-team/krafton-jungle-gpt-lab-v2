@@ -30,7 +30,7 @@ e8_pretrain_ddp.py (DDP)         e8_assignment_finetune.py (과제 루프)  e8_n
 
 | 결과 파일 | 어떤 실행 | 보고서 숫자 |
 |:--|:--|:--|
-| `e8_final_e7best_n24k.json`, `e8_tune_trials_e7best_n24k.csv`, `e8_tune_best_e7best_n24k.json` | 384·8 **전체 텍스트(138만 자)** 백본, 전체 학습 · BCE, 리뷰 2만 4천 (Colab) | **test 80.2%** |
+| `e8_final_e7best_n24k.json`, `e8_tune_trials_e7best_n24k.csv`, `e8_tune_best_e7best_n24k.json` | 384·8 **Light-전체(사전 학습 파일 전부 138만 자)** 백본, 전체 학습 · BCE, 리뷰 2만 4천 (Colab) | **test 80.2%** |
 | `e8_final.json`, `e8_tune_best.json`, `e8_tune_trials.csv` | 128·2 백본(10만 자), 전체 학습 · BCE, 리뷰 2만 4천 (맥) | test 76.9% |
 | `e8_tune_trials_light.csv` | 128·2 백본, 학습 범위 × 손실 × lr, 리뷰 6천, 3 epoch (맥) | 출력층만 59 / 마지막 블록 62 / 전체 68 |
 
