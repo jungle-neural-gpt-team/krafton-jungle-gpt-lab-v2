@@ -6,6 +6,19 @@
 
 ![Day 8 감성 분류 미세 튜닝](e8_overview.png)
 
+## 데이터
+
+![Day 8 데이터 흐름](e8_data_flow.png)
+
+| 백본 | 사전 학습 train | 사전 학습 val | 미세 튜닝 train / val / test |
+|:--|:--|:--|:--|
+| Light | `nsmc_lm_train.txt` 앞 10만 자 (리뷰 2,654개의 글) | `nsmc_lm_val.txt` 앞 2만 자 | 분류 train 앞 2만 4천 / 분류 val 앞 6천 / 분류 test 앞 1만 |
+| 전체 텍스트 | `nsmc_lm_train.txt` 전부 138만 자 (리뷰 37,782개의 글) | `nsmc_lm_val.txt` 전부 12만 자 | 위와 같음 |
+
+- 사전 학습 텍스트는 `download_data.py`가 **분류 train 리뷰의 글을 앞에서부터 150만 자까지 이어 붙여** 만든다. 분류 val · test 리뷰는 들어가지 않는다.
+- 그래서 전체 텍스트 백본은 **미세 튜닝에 쓴 리뷰 2만 4천 개의 글을 사전 학습 때 이미 읽었다**(라벨 없이). test 평가에는 영향이 없지만, 80.2%에는 "미세 튜닝할 리뷰의 글을 미리 읽어 둔 효과"가 함께 들어 있을 수 있다.
+- 전체 텍스트 백본은 Basic이 아니다. 데이터 양은 Basic(150만 자 지정, 실제로는 파일 전체)과 같지만, vocab은 Light의 1,000이고 모델은 384·8이다.
+
 ## 관찰한 것
 
 1. **사전 학습 텍스트를 14배로 늘리자 test가 3.5%p 올랐다(76.8 → 80.2).** 미세 튜닝 설정(전체 학습 · BCE · 클리핑 1.0 · lr 1e-4 · 5 epoch)은 같고, 백본만 Light 10만 자로 학습한 것과 리뷰 텍스트 전체 138만 자로 학습한 것이 다르다.
@@ -96,6 +109,7 @@ TODO 두 함수(`prepare_for_classification`, `last_token_logits`), 손실, 과�
 
 ## 한계
 
+- 전체 텍스트 백본의 사전 학습 텍스트에는 미세 튜닝 train 리뷰 2만 4천 개의 글이 들어 있다(위 "데이터"). Light 백본은 그중 2,654개의 글만 봤다.
 - 전체 텍스트 백본은 시드 하나로 한 번만 사전 학습했고, 그 위 미세 튜닝은 lr 3개(1e-3 · 3e-4 · 1e-4)만 탐색했다.
 - 전체 텍스트 백본의 최종 epoch은 val 정확도로 골랐다. val loss 기준이었다면 2 epoch을 골랐을 것이다.
 - ASHA가 2 epoch에 천천히 배우는 조합(dropout 0.2·0.3, 작은 lr)을 끊어서, 그 조합들은 끝까지 평가되지 않았다.
@@ -121,7 +135,10 @@ TODO 두 함수(`prepare_for_classification`, `last_token_logits`), 손실, 과�
 | `llmclassifierfinetune.ipynb` | Kaggle 실행 기록 (DDP · 과제 루프 탐색 · Light 백본 76.8%) |
 | `e8_final_e7best_n24k.json`, `e8_tune_trials_e7best_n24k.csv` | 전체 텍스트 백본 결과 |
 | `e8_final.json`, `e8_tune_best.json` | 과제 기본 크기 백본(128·2) 결과 |
-| `make_e8_overview.py`, `make_e8_curve_compare.py` | 그림 |
+| `e8_tune_trials_light.csv` | 학습 범위 · 손실 · lr 비교 (과제 기본 크기 백본, 리뷰 6천, 3 epoch) |
+| `e8_baseline_tfidf.json`, `e8_norm_compare.json` | TF-IDF 대조군, LayerNorm vs RMSNorm 결과 |
+| `e8_pretrain.json`, `e8_pretrain_run.md` | 맥 사전 학습(10만 자) 기록 |
+| `make_e8_overview.py`, `make_e8_curve_compare.py`, `make_e8_data_flow.py` | 그림 |
 
 ```bash
 S=experiments/e8_report
