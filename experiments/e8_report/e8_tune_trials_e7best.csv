@@ -1,0 +1,4 @@
+backbone,unfreeze,loss,lr,best_val_acc,best_epoch,val_loss_at_best,train_acc_at_best,train_loss_at_best,epochs_run,trainable,sec_epoch
+e7best,all,bce,3e-05,0.72,8,0.7717,0.968,0.108,10,14620801,35.4
+e7best,all,bce,0.0003,0.7165,10,1.1733,0.989,0.0263,10,14620801,35.2
+e7best,all,bce,0.0001,0.7145,6,0.91,0.9785,0.0594,10,14620801,35.4

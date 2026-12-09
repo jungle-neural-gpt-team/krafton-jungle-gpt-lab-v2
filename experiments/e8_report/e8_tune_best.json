@@ -4,18 +4,18 @@
   "unfreeze": "all",
   "loss": "bce",
   "lr": 0.001,
-  "best_val_acc": 0.7025,
+  "best_val_acc": 0.7745,
   "best_epoch": 5,
-  "val_loss_at_best": 0.7148,
-  "train_acc_at_best": 0.938,
-  "train_loss_at_best": 0.1834,
-  "epochs_run": 10,
+  "val_loss_at_best": 0.4984,
+  "train_acc_at_best": 0.854,
+  "train_loss_at_best": 0.3341,
+  "epochs_run": 6,
   "trainable": 540545,
-  "sec_epoch": 119.5
+  "sec_epoch": 234.4
  },
- "n_train": 6000,
- "n_val": 2000,
- "epochs": 10,
+ "n_train": 24000,
+ "n_val": 6000,
+ "epochs": 6,
  "batch_size": 32,
  "asha": false
 }

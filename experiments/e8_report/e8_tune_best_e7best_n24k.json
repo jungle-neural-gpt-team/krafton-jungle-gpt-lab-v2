@@ -1,0 +1,21 @@
+{
+ "best": {
+  "backbone": "e7best",
+  "unfreeze": "all",
+  "loss": "bce",
+  "lr": 0.0001,
+  "best_val_acc": 0.8132,
+  "best_epoch": 5,
+  "val_loss_at_best": 0.666,
+  "train_acc_at_best": 0.9897,
+  "train_loss_at_best": 0.0311,
+  "epochs_run": 6,
+  "trainable": 14620801,
+  "sec_epoch": 137.0
+ },
+ "n_train": 24000,
+ "n_val": 6000,
+ "epochs": 6,
+ "batch_size": 64,
+ "asha": false
+}
