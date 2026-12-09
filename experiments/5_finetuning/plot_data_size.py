@@ -20,6 +20,11 @@ lines = ["감성 학습 리뷰 수별 test 정확도 (전체 학습, 학습률 5
 for n, r in runs.items():
     lines.append(f"  리뷰 {n:>7,}개 | step {r['steps_per_epoch'] * 3:>6,} | 검증 최고 {max(r['hist']['val_acc']) * 100:.1f}% "
                  f"| 마지막 검증 {r['hist']['val_acc'][-1] * 100:.1f}% | test {r['test_acc'] * 100:.2f}% | 학습 {r['train_time'] / 60:.1f}분")
+last_p = os.path.join(RES, "data_last_n137996_s1.json")      # 교재 방식 범위(마지막 블록+norm+head, lr 1e-3, batch 16, seed 1)로 리뷰 전부
+last = json.load(open(last_p, encoding="utf-8")) if os.path.exists(last_p) else None
+if last:
+    lines.append(f"  (비교) 교재 방식 범위(마지막 블록+norm+head, 학습률 1e-3, batch 16, seed 1) 리뷰 137,996개 test {last['test_acc'] * 100:.2f}% "
+                 f"(리뷰 1만 개 CPU 76.6%) | 학습 {last['train_time'] / 60:.1f}분")
 if cpu:
     lines.append(f"  (참고) 같은 설정 리뷰 1만 개 CPU 결과 test {cpu['test_acc'] * 100:.2f}%")
 open(os.path.join(RES, "data_size.txt"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
@@ -31,7 +36,14 @@ ys = [runs[n]["test_acc"] * 100 for n in NS]
 a1.plot(xs, ys, marker="o", lw=2, color="#2a78c8")
 for x, y in zip(xs, ys):
     a1.annotate(f"{y:.1f}", (x, y), textcoords="offset points", xytext=(0, 8), ha="center")
+if last:
+    a1.plot([10, 137.996], [76.6, last["test_acc"] * 100], marker="s", lw=1.5, ls="--", color="#e06a1b", label="교재 방식 범위 (마지막 블록+norm+head)")
+    for x, y in [(10, 76.6), (137.996, last["test_acc"] * 100)]:
+        a1.annotate(f"{y:.1f}", (x, y), textcoords="offset points", xytext=(0, -16), ha="center", color="#e06a1b")
+    a1.plot([], [], marker="o", color="#2a78c8", label="전체 학습 (최종)")
+    a1.legend(frameon=False, loc="lower right")
 a1.set_xscale("log")
+a1.set_ylim(75.5, 84.5)
 a1.set_xticks(xs)
 a1.set_xticklabels([f"{n:,}" for n in NS])
 a1.set_xlabel("감성 학습 리뷰 수 (로그 눈금)")
