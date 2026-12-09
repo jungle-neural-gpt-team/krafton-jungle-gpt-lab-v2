@@ -1,0 +1,54 @@
+{
+ "grad_start": {
+  "head": {
+   "tok_emb": null,
+   "pos_emb": null,
+   "block0": null,
+   "block1": null,
+   "block2": null,
+   "block3": null,
+   "final_norm": null,
+   "out_head": 45.890394969308076
+  },
+  "last": {
+   "tok_emb": null,
+   "pos_emb": null,
+   "block0": null,
+   "block1": null,
+   "block2": null,
+   "block3": 7.397535835239381,
+   "final_norm": 2.437244119111388,
+   "out_head": 45.890394969308076
+  },
+  "full": {
+   "tok_emb": 0.5461908578872681,
+   "pos_emb": 0.5847011804580688,
+   "block0": 6.720596261246264,
+   "block1": 6.659755201853226,
+   "block2": 7.064483191498311,
+   "block3": 7.397535835239381,
+   "final_norm": 2.437244119111388,
+   "out_head": 45.890394969308076
+  }
+ },
+ "weight_change": {
+  "last": {
+   "tok_emb": 0.0,
+   "pos_emb": 0.0,
+   "block0": 0.0,
+   "block1": 0.0,
+   "block2": 0.0,
+   "block3": 0.0687127308197362,
+   "final_norm": 0.01006226587254723
+  },
+  "full": {
+   "tok_emb": 0.011201769145874448,
+   "pos_emb": 0.01348120652977199,
+   "block0": 0.054905679830106954,
+   "block1": 0.05419902534789276,
+   "block2": 0.05302126765181706,
+   "block3": 0.049448307715818055,
+   "final_norm": 0.009786426758566204
+  }
+ }
+}

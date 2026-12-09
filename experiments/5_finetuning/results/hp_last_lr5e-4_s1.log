@@ -1,0 +1,21 @@
+[hp_last_lr5e-4 s1] 학습 파라미터 999,362 / 전체 4,894,850 | 1 epoch 625 step
+  epoch 0.00 | train loss 0.807 acc 0.509 | val loss 0.814 acc 0.488 | 0s
+  epoch 0.17 | train loss 0.513 acc 0.756 | val loss 0.580 acc 0.706 | 188s
+  epoch 0.33 | train loss 0.508 acc 0.731 | val loss 0.565 acc 0.716 | 381s
+  epoch 0.50 | train loss 0.482 acc 0.784 | val loss 0.548 acc 0.726 | 570s
+  epoch 0.67 | train loss 0.454 acc 0.787 | val loss 0.533 acc 0.732 | 765s
+  epoch 0.83 | train loss 0.481 acc 0.753 | val loss 0.537 acc 0.743 | 952s
+  epoch 1.00 | train loss 0.464 acc 0.775 | val loss 0.526 acc 0.744 | 1141s
+  epoch 1.16 | train loss 0.441 acc 0.819 | val loss 0.530 acc 0.739 | 1333s
+  epoch 1.33 | train loss 0.383 acc 0.863 | val loss 0.542 acc 0.730 | 1524s
+  epoch 1.50 | train loss 0.398 acc 0.803 | val loss 0.531 acc 0.749 | 1705s
+  epoch 1.66 | train loss 0.363 acc 0.831 | val loss 0.512 acc 0.748 | 1860s
+  epoch 1.83 | train loss 0.384 acc 0.828 | val loss 0.547 acc 0.743 | 2008s
+  epoch 2.00 | train loss 0.333 acc 0.850 | val loss 0.507 acc 0.762 | 2128s
+  epoch 2.16 | train loss 0.258 acc 0.891 | val loss 0.533 acc 0.753 | 2231s
+  epoch 2.33 | train loss 0.374 acc 0.825 | val loss 0.568 acc 0.741 | 2337s
+  epoch 2.50 | train loss 0.282 acc 0.875 | val loss 0.548 acc 0.761 | 2444s
+  epoch 2.66 | train loss 0.332 acc 0.866 | val loss 0.518 acc 0.764 | 2548s
+  epoch 2.83 | train loss 0.275 acc 0.894 | val loss 0.531 acc 0.750 | 2655s
+  epoch 3.00 | train loss 0.300 acc 0.878 | val loss 0.574 acc 0.740 | 2766s
+[hp_last_lr5e-4 s1] test acc 0.7583 | 학습 2821s
