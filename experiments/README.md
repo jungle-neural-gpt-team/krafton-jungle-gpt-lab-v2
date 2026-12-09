@@ -79,13 +79,16 @@ experiments/
 ## 5_finetuning/ — 감성 분류 미세 튜닝
 | 코드 | 하는 일 |
 |---|---|
-| `run.py` | 실험 하나: `python experiments/5_finetuning/run.py 이름 seed 바꿀값=값 ...` (`scope` head/last/last2/full, `init` pre/random, `pool` valid/book, `n_train`, `lr`, `wd`, `batch`, `epochs`, `drop`, `save`) |
+| `run.py` | 실험 하나: `python experiments/5_finetuning/run.py 이름 seed 바꿀값=값 ...` (`scope` head/last/last2/full/blkK(K번째 블록 하나만, 0부터), `init` pre/random, `pool` valid/book, `n_train`, `lr`, `wd`, `batch`, `epochs`, `drop`, `save`, `eval_every`). GPU가 있으면(Colab) GPU에서 학습 |
 | `run_all.py` | 기본 실험(학습 범위, 사전 학습 vs 무작위 시작, 교재 방식, Basic 기준 모델) 한 번에 |
 | `search_hparams.py` | 하이퍼파라미터 탐색 1단계(`1`: 학습 범위 × 학습률), 2단계(`2`: dropout, batch, weight decay, 블록 수) |
 | `pad_length_test.py` | 교재 `[:, -1, :]`와 마지막 실제 token 방식을 pad 길이만 바꿔 평가 |
 | `grad_and_weight_change.py` | 학습 범위별 층마다의 gradient와 가중치 변화 |
 | `error_analysis.py` | 리뷰 특징별 정확도, 확신을 갖고 틀린 리뷰 (`error_analysis.py full_s1`) |
-| `classify.py` | 분류 데모: `python experiments/5_finetuning/classify.py hp2_full_batch8_s2 "리뷰"` (리뷰를 빼면 한 줄씩 입력) |
+| `layer_probe.py` | 층별 선형 탐침: 층마다 마지막 실제 token 벡터로 로지스틱 회귀를 학습해 감성이 얼마나 드러나는지 잼 (무작위, 사전 학습, 마지막 블록 학습, 전체 학습) → `plots/layer_probe.png` |
+| `block_scope.py` | 블록 하나만(+ final_norm + head) 학습했을 때 어느 블록이 가장 도움이 되나 + 층별 탐침 → `plots/block_scope.png`, `results/block_scope.txt` |
+| `plot_data_size.py` | 감성 학습 리뷰 수(1만, 3만, 6만, 137,996개)별 정확도 (Colab T4에서 학습) → `plots/data_size.png`, `results/data_size.txt` |
+| `classify.py` | 분류 데모: `python experiments/5_finetuning/classify.py data_n137996_s2 "리뷰"` (최종 모델, 리뷰 137,996개로 학습) (리뷰를 빼면 한 줄씩 입력) |
 | `status.py` | 돌고 있는 실험의 진행 상황 |
 | `plot.py` | 그래프 → `plots/`, 숫자 요약 → `results/summary.txt` |
 
