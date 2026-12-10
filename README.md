@@ -2,7 +2,7 @@
 
 > **결론:** 셀프 어텐션은 쿼리 벡터가 몇 칸 앞 토큰의 키 벡터와 맞아 그 토큰의 값 벡터를 가져와야 답이 나올 때 쓸모 있어졌고(어텐션을 끄면 감성 분류 80.3% → 58.1%, 16칸 앞 토큰 맞히기 100% → 6.2%), 답이 쿼리 토큰에서 거의 정해지는 리뷰 사전 학습에서는 FFN의 몫이 더 컸다.
 
-BPE부터 GPT 사전 학습, 감성 분류 미세 튜닝까지 PyTorch 기본 모듈로 직접 구현했고, 과제가 준 테스트 84개를 통과했다. 모든 실험과 근거는 [REPORT.md](REPORT.md)에 있다.
+BPE부터 GPT 사전 학습, 감성 분류 미세 튜닝까지 PyTorch 기본 모듈로 직접 구현했고, 과제가 준 테스트 84개를 통과했다. 모든 실험과 근거는 [REPORT.md](https://github.com/jungle-neural-gpt-team/krafton-jungle-gpt-lab-v2/blob/eungi-day8-report/REPORT.md)에 있다.
 
 ## 관찰과 발견
 
@@ -32,7 +32,7 @@ BPE부터 GPT 사전 학습, 감성 분류 미세 튜닝까지 PyTorch 기본 �
 | 분류 리뷰 수 | train 24,000 / val 6,000 / test 10,000 | train 4,000개면 75.4%로 4.7%p 낮음 (Day 8) |
 
 - 결과: 사전 학습 val loss **3.632**, 감성 분류 test 정확도 **80.2%** (seed 3개 평균, 과제 기본 설정은 65.0%).
-- batch, 학습률, weight decay 같은 나머지 설정은 [REPORT.md](REPORT.md)의 "최종 하이퍼파라미터"에 있다.
+- batch, 학습률, weight decay 같은 나머지 설정은 [REPORT.md](https://github.com/jungle-neural-gpt-team/krafton-jungle-gpt-lab-v2/blob/eungi-day8-report/REPORT.md)의 "최종 하이퍼파라미터"에 있다.
 
 ## 1. 어텐션 빼기 (Day 6): 어텐션을 빼도 사전 학습 손실은 같았지만, 긍정과 부정은 크게 틀렸다
 
@@ -152,7 +152,7 @@ BPE부터 GPT 사전 학습, 감성 분류 미세 튜닝까지 PyTorch 기본 �
 | Day 5-2 | 숏컷이 쿼리 토큰을 그대로 넘긴다 | 숏컷 없이 어텐션을 더하면 입력 시퀀스 1번째 칸에서 손실이 0.77 더 컸다 |
 | Day 8 | 쿼리 토큰만으로는 답이 안 나오는 문제다 | 리뷰에서 맞혀야 할 토큰의 74%는 쿼리 토큰으로 풀려, 부품을 막으면 FFN 쪽 손실이 더 크게 늘었다(+2.67 vs +1.53) |
 
-Day 9에서 세 조건이 모두 맞는 합성 데이터(먼 앞을 봐야만 풀리는 문제)를 만들어 보니, 어텐션이 답이 있는 칸을 찾았고, 어텐션을 막으면 정답률이 100%에서 6.2%로 떨어졌다. 실험 기록은 [REPORT.md](REPORT.md)에 있다.
+Day 9에서 세 조건이 모두 맞는 합성 데이터(먼 앞을 봐야만 풀리는 문제)를 만들어 보니, 어텐션이 답이 있는 칸을 찾았고, 어텐션을 막으면 정답률이 100%에서 6.2%로 떨어졌다. 실험 기록은 [REPORT.md](https://github.com/jungle-neural-gpt-team/krafton-jungle-gpt-lab-v2/blob/eungi-day8-report/REPORT.md)에 있다.
 
 ## 7. 아직 모르는 것
 
@@ -168,7 +168,7 @@ Day 9에서 세 조건이 모두 맞는 합성 데이터(먼 앞을 봐야만 �
 | 전체 테스트와 개념 질문 | `python tools/selfcheck.py --all` |
 | 노트북 | `gpt-lab.ipynb` |
 | 실험 보고서 | `experiments/e*_report/` (Day별) |
-| 구현 판단과 검증 | [REPORT.md](REPORT.md) |
+| 구현 판단과 검증 | [REPORT.md](https://github.com/jungle-neural-gpt-team/krafton-jungle-gpt-lab-v2/blob/eungi-day8-report/REPORT.md) |
 
 환경 설치와 과제 안내(원본)는 아래에 그대로 두었다.
 
